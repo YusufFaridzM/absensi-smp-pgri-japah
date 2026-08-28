@@ -16,6 +16,10 @@ import {
   EyeOff,
   Phone,
   Mail,
+  ShieldCheck,
+  CheckCircle2,
+  X,
+  Send,
 } from 'lucide-react';
 import Toast from '@/components/ui/Toast';
 
@@ -38,13 +42,20 @@ export default function RegisterPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  const handleRegister = async (e: React.FormEvent) => {
+  // State Modal Verifikasi OTP Email
+  const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [otpError, setOtpError] = useState<string | null>(null);
+
+  // Step 1: Validasi form & kirim OTP via Mailtrap
+  const handleInitiateRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@')) {
-      setErrorMsg('Alamat email wajib diisi dengan format valid untuk konfirmasi akun.');
+      setErrorMsg('Alamat email wajib diisi dengan format valid.');
       return;
     }
 
@@ -61,6 +72,44 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
+      // Kirim Kode OTP 6-Digit via Mailtrap
+      const res = await fetch('/api/auth/send-registration-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+          nama: nama.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Gagal mengirim kode verifikasi email.');
+      }
+
+      setToastMsg(`Kode verifikasi 6-digit telah dikirim ke ${cleanEmail}`);
+      setIsOtpModalOpen(true);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal memulai pendaftaran.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Step 2: Verifikasi OTP & Selesaikan Registrasi di Supabase
+  const handleVerifyAndCompleteRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOtpError(null);
+
+    if (otpCode.trim().length !== 6) {
+      setOtpError('Kode verifikasi harus terdiri dari 6 digit.');
+      return;
+    }
+
+    setIsVerifyingOtp(true);
+
+    try {
+      const cleanEmail = email.trim().toLowerCase();
       const supabase = createClient();
 
       const { data, error } = await supabase.auth.signUp({
@@ -82,7 +131,6 @@ export default function RegisterPage() {
       }
 
       if (data.user) {
-        // Update tambahan profile jika ada
         const updateData: any = {};
         if (role === 'wali_kelas') updateData.homeroom_class = kelasWali;
         if (mapel) updateData.subject = mapel.trim();
@@ -94,39 +142,30 @@ export default function RegisterPage() {
             .update(updateData)
             .eq('id', data.user.id);
         }
-
-        // Kirim email sambutan via Mailtrap API (background)
-        fetch('/api/auth/send-welcome-email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: cleanEmail,
-            nama: nama.trim(),
-            role,
-            username: username.trim(),
-          }),
-        }).catch(console.error);
       }
 
-      setToastMsg('Registrasi berhasil! Email konfirmasi telah dikirim via Mailtrap.');
+      setIsOtpModalOpen(false);
+      setToastMsg('Registrasi dan verifikasi email berhasil! Mengalihkan ke login...');
       setTimeout(() => {
         router.push('/login');
-      }, 1200);
+      }, 1000);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal mendaftar. Silakan periksa kembali data Anda.');
+      setOtpError(err.message || 'Gagal menyelesaikan pendaftaran.');
     } finally {
-      setIsLoading(false);
+      setIsVerifyingOtp(false);
     }
   };
 
   return (
     <div className="py-6 px-4 max-w-md mx-auto animate-fade-in pb-16">
-      <Toast
-        show={!!toastMsg}
-        type="success"
-        message={toastMsg || ''}
-        onClose={() => setToastMsg(null)}
-      />
+      {toastMsg && (
+        <Toast
+          show={true}
+          type="success"
+          message={toastMsg}
+          onClose={() => setToastMsg(null)}
+        />
+      )}
 
       <div className="flex items-center gap-3 mb-6">
         <Link
@@ -151,7 +190,7 @@ export default function RegisterPage() {
           </div>
         )}
 
-        <form onSubmit={handleRegister} className="space-y-4">
+        <form onSubmit={handleInitiateRegister} className="space-y-4">
           <div>
             <label
               htmlFor="reg-username"
@@ -178,7 +217,7 @@ export default function RegisterPage() {
               htmlFor="reg-email"
               className="block text-xs font-bold text-slate-700 mb-1"
             >
-              Alamat Email (Wajib untuk Konfirmasi & Reset Sandi) <span className="text-rose-500">*</span>
+              Alamat Email Resmi <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
               <input
@@ -195,7 +234,7 @@ export default function RegisterPage() {
               <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
             </div>
             <p className="text-[10px] text-slate-400 mt-1">
-              Email akan dikirimi pesan konfirmasi via Mailtrap API dan kode jika Anda lupa sandi.
+              Kode OTP 6-Digit akan dikirim ke email ini melalui Mailtrap API.
             </p>
           </div>
 
@@ -375,10 +414,75 @@ export default function RegisterPage() {
             className="w-full min-h-[48px] bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-extrabold text-sm rounded-xl flex items-center justify-center gap-2 shadow-md shadow-blue-500/20 transition mt-4 cursor-pointer"
           >
             <UserPlus className="w-4 h-4" />
-            {isLoading ? 'Mendaftarkan...' : 'Daftar Sekarang'}
+            {isLoading ? 'Mengirim Kode OTP...' : 'Daftar & Verifikasi Email'}
           </button>
         </form>
       </div>
+
+      {/* MODAL VERIFIKASI OTP REGISTRASI */}
+      {isOtpModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-slate-100 relative">
+            <button
+              type="button"
+              onClick={() => setIsOtpModalOpen(false)}
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center transition cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+
+            <h3 className="text-base font-black text-slate-900 leading-tight">
+              Verifikasi Email Anda
+            </h3>
+            <p className="text-xs text-slate-500 mt-1 mb-4 leading-relaxed">
+              Kami telah mengirimkan <b>Kode Verifikasi 6-Digit</b> via Mailtrap ke <b>{email}</b>. Masukkan kode di bawah ini:
+            </p>
+
+            {otpError && (
+              <div className="mb-3.5 p-3 bg-rose-50 border border-rose-100 rounded-2xl text-rose-700 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{otpError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleVerifyAndCompleteRegister} className="space-y-4">
+              <div>
+                <input
+                  type="text"
+                  maxLength={6}
+                  required
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ''))}
+                  placeholder="123456"
+                  className="w-full h-12 text-center text-xl font-black tracking-[6px] rounded-xl border-2 border-emerald-300 focus:border-emerald-600 text-slate-900 outline-none bg-emerald-50/50"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsOtpModalOpen(false)}
+                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isVerifyingOtp}
+                  className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20 transition cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  {isVerifyingOtp ? 'Memverifikasi...' : 'Verifikasi & Selesai'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

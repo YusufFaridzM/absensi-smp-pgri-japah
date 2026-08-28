@@ -36,6 +36,17 @@ export async function sendMailtrapEmail({
     };
   }
 
+  let validSenderEmail = senderEmail;
+  if (
+    !validSenderEmail ||
+    validSenderEmail.includes('@gmail.com') ||
+    validSenderEmail.includes('@yahoo.com') ||
+    validSenderEmail.includes('@outlook.com') ||
+    validSenderEmail.includes('@hotmail.com')
+  ) {
+    validSenderEmail = 'hello@demomailtrap.co';
+  }
+
   try {
     const endpoint = isSandbox && inboxId
       ? `https://sandbox.api.mailtrap.io/api/send/${inboxId}`
@@ -43,7 +54,7 @@ export async function sendMailtrapEmail({
 
     const payload = {
       from: {
-        email: senderEmail,
+        email: validSenderEmail,
         name: senderName,
       },
       to: [
@@ -182,6 +193,58 @@ export function generateWelcomeEmailHtml(recipientName: string, role: string, us
               </div>
               <p style="margin: 0; font-size: 13px; color: #475569; line-height: 1.6;">
                 Anda sekarang dapat masuk ke aplikasi presensi untuk melakukan pencatatan kehadiran murid dan presensi mandiri guru.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color: #f8fafc; padding: 20px 30px; text-align: center; border-top: 1px solid #f1f5f9; font-size: 11px; color: #94a3b8;">
+              © ${new Date().getFullYear()} SMP PGRI Japah, Blora. All rights reserved.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+  `;
+}
+
+/**
+ * Template Email Kode Verifikasi Pendaftaran 6-Digit (OTP)
+ */
+export function generateRegistrationOtpEmailHtml(code: string, recipientName: string) {
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Kode Verifikasi Pendaftaran SMP PGRI Japah</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f8fafc; padding: 30px 15px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" style="max-width: 520px; background-color: #ffffff; border-radius: 24px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;" cellspacing="0" cellpadding="0">
+          <tr>
+            <td style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); padding: 35px 30px; text-align: center; color: #ffffff;">
+              <h1 style="margin: 0; font-size: 22px; font-weight: 900;">SMP PGRI JAPAH</h1>
+              <p style="margin: 6px 0 0 0; font-size: 13px; color: #dbeafe; font-weight: 500;">Verifikasi Pendaftaran Akun Guru</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 35px 30px;">
+              <h2 style="margin: 0 0 12px 0; font-size: 18px; font-weight: 800; color: #0f172a;">Kode Verifikasi Email</h2>
+              <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #475569;">
+                Halo <b>${recipientName}</b>,<br>
+                Terima kasih telah mendaftar di Sistem Presensi Digital SMP PGRI Japah. Gunakan kode 6-digit berikut untuk menyelesaikan pendaftaran akun Anda:
+              </p>
+              <div style="background-color: #f0fdf4; border: 2px dashed #86efac; border-radius: 16px; padding: 20px; text-align: center; margin: 25px 0;">
+                <span style="display: block; font-size: 11px; font-weight: 800; color: #166534; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 8px;">KODE VERIFIKASI RESMI</span>
+                <span style="font-size: 36px; font-weight: 900; letter-spacing: 8px; color: #15803d; font-family: monospace;">${code}</span>
+              </div>
+              <p style="margin: 0; font-size: 12px; color: #64748b; line-height: 1.5;">
+                ⏰ Kode ini hanya berlaku selama <b>15 menit</b>.
               </p>
             </td>
           </tr>

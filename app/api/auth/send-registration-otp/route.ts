@@ -1,0 +1,46 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { sendMailtrapEmail, generateRegistrationOtpEmailHtml } from '@/lib/mailtrap/client';
+import { storeOtpCode } from '@/lib/auth/otp-store';
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { email, nama } = body;
+
+    if (!email || !email.trim()) {
+      return NextResponse.json({ error: 'Email wajib diisi.' }, { status: 400 });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const recipientName = nama?.trim() || cleanEmail.split('@')[0];
+
+    // 1. Generate 6-digit OTP code
+    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+
+    // 2. Simpan OTP
+    storeOtpCode(cleanEmail, otpCode, recipientName);
+
+    // 3. Kirim Email via Mailtrap API
+    const html = generateRegistrationOtpEmailHtml(otpCode, recipientName);
+
+    await sendMailtrapEmail({
+      to: cleanEmail,
+      toName: recipientName,
+      subject: `[SMP PGRI JAPAH] ${otpCode} adalah Kode Verifikasi Pendaftaran Anda`,
+      text: `Kode verifikasi pendaftaran akun Anda adalah ${otpCode}. Berlaku selama 15 menit.`,
+      html,
+    });
+
+    return NextResponse.json({
+      success: true,
+      email: cleanEmail,
+      message: `Kode verifikasi 6-digit telah dikirim ke ${cleanEmail}. Silakan periksa kotak masuk atau folder spam email Anda.`,
+    });
+  } catch (error: any) {
+    console.error('Error in send-registration-otp route:', error);
+    return NextResponse.json(
+      { error: error?.message || 'Gagal mengirim kode verifikasi email.' },
+      { status: 500 }
+    );
+  }
+}
