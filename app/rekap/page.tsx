@@ -171,6 +171,9 @@ export default function RekapPage() {
     );
   }
 
+  const isKepsek = user.role === 'kepala_sekolah';
+  const currentTab = isKepsek ? activeTab : 'siswa';
+
   return (
     <div className="py-4 px-4 max-w-md md:max-w-2xl mx-auto animate-fade-in pb-24">
       <Header
@@ -179,44 +182,46 @@ export default function RekapPage() {
         subtitle="Laporan & Riwayat Kehadiran Sekolah"
       />
 
-      {/* Tab Switcher: Presensi Siswa vs Presensi Guru */}
-      <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm mb-4">
-        <button
-          type="button"
-          onClick={() => setActiveTab('siswa')}
-          className={`flex-1 py-2.5 px-3 rounded-xl font-black text-xs transition flex items-center justify-center gap-2 cursor-pointer ${
-            activeTab === 'siswa'
-              ? 'bg-[#0f172a] text-white shadow-md'
-              : 'text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>Presensi Siswa</span>
-        </button>
+      {/* Tab Switcher: Presensi Siswa vs Presensi Guru (Khusus Kepala Sekolah) */}
+      {user.role === 'kepala_sekolah' && (
+        <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm mb-4">
+          <button
+            type="button"
+            onClick={() => setActiveTab('siswa')}
+            className={`flex-1 py-2.5 px-3 rounded-xl font-black text-xs transition flex items-center justify-center gap-2 cursor-pointer ${
+              activeTab === 'siswa'
+                ? 'bg-[#0f172a] text-white shadow-md'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>Presensi Siswa</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('guru')}
-          className={`flex-1 py-2.5 px-3 rounded-xl font-black text-xs transition flex items-center justify-center gap-2 cursor-pointer ${
-            activeTab === 'guru'
-              ? 'bg-[#0f172a] text-white shadow-md'
-              : 'text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <UserCheck className="w-4 h-4" />
-          <span>Presensi Guru & Staf</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('guru')}
+            className={`flex-1 py-2.5 px-3 rounded-xl font-black text-xs transition flex items-center justify-center gap-2 cursor-pointer ${
+              activeTab === 'guru'
+                ? 'bg-[#0f172a] text-white shadow-md'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <UserCheck className="w-4 h-4" />
+            <span>Presensi Guru & Staf</span>
+          </button>
+        </div>
+      )}
 
       {/* Filter Box */}
       <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-5 space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
             <Filter className="w-4 h-4 text-blue-600" />
-            Filter {activeTab === 'siswa' ? 'Presensi Siswa' : 'Presensi Guru'}
+            Filter {currentTab === 'siswa' ? 'Presensi Siswa' : 'Presensi Guru'}
           </span>
           <button
-            onClick={activeTab === 'siswa' ? handleExportCsvSiswa : handleExportCsvGuru}
+            onClick={currentTab === 'siswa' ? handleExportCsvSiswa : handleExportCsvGuru}
             className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 bg-blue-50 px-3 py-1.5 rounded-xl transition cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
@@ -240,7 +245,7 @@ export default function RekapPage() {
             />
           </div>
 
-          {activeTab === 'siswa' ? (
+          {currentTab === 'siswa' ? (
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Kelas</label>
               <select
@@ -278,7 +283,7 @@ export default function RekapPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {activeTab === 'siswa' && (
+          {currentTab === 'siswa' && (
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Status</label>
               <select
@@ -298,9 +303,9 @@ export default function RekapPage() {
             </div>
           )}
 
-          <div className={activeTab === 'guru' ? 'sm:col-span-2' : ''}>
+          <div className={currentTab === 'guru' ? 'sm:col-span-2' : ''}>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">
-              {activeTab === 'siswa' ? 'Cari Nama Siswa' : 'Cari Nama Guru / NIP'}
+              {currentTab === 'siswa' ? 'Cari Nama Siswa' : 'Cari Nama Guru / NIP'}
             </label>
             <div className="relative">
               <input
@@ -310,7 +315,7 @@ export default function RekapPage() {
                   setSearchQuery(e.target.value);
                   loadData(tanggal, selectedKelas, selectedStatus, e.target.value);
                 }}
-                placeholder={activeTab === 'siswa' ? 'Ketik nama siswa...' : 'Ketik nama guru atau NIP...'}
+                placeholder={currentTab === 'siswa' ? 'Ketik nama siswa...' : 'Ketik nama guru atau NIP...'}
                 className="w-full h-11 pl-9 pr-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none"
               />
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-4" />
@@ -320,7 +325,7 @@ export default function RekapPage() {
       </div>
 
       {/* SUMMARY STATS */}
-      {activeTab === 'siswa' ? (
+      {currentTab === 'siswa' ? (
         <div className="grid grid-cols-4 gap-2 mb-4">
           <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-2.5 text-center">
             <span className="text-[10px] font-bold text-emerald-800 uppercase block">Hadir</span>
@@ -357,7 +362,7 @@ export default function RekapPage() {
       )}
 
       {/* TABLE CONTENT */}
-      {activeTab === 'siswa' ? (
+      {currentTab === 'siswa' ? (
         <div className="mb-6">
           <div className="flex justify-between items-center mb-3 px-1">
             <h3 className="font-extrabold text-xs text-slate-700 uppercase tracking-wider">
