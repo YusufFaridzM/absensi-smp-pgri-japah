@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import jsQR from 'jsqr';
-import { Camera, AlertCircle, RefreshCw, SwitchCamera } from 'lucide-react';
+import { Camera, AlertCircle, RefreshCw } from 'lucide-react';
 
 interface QrScannerModalProps {
   onScanSuccess: (decodedText: string) => void;
@@ -41,8 +41,6 @@ export default function QrScannerModal({
   continuous = false,
 }: QrScannerModalProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
-  const [selectedCameraId, setSelectedCameraId] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState<boolean>(true);
   const [isScanning, setIsScanning] = useState<boolean>(false);
 
@@ -77,7 +75,7 @@ export default function QrScannerModal({
     setIsScanning(false);
   }, []);
 
-  // Filter kamera utama 1x belakang
+  // Filter kamera utama 1x belakang (Kamera Utama Saja)
   const pickBestMainCamera = (devices: MediaDeviceInfo[]): MediaDeviceInfo | null => {
     if (!devices || devices.length === 0) return null;
 
@@ -93,7 +91,7 @@ export default function QrScannerModal({
 
     if (backCameras.length === 0) return devices[0];
 
-    // Hindari ultrawide, 0.5x, macro
+    // Hindari ultrawide, 0.5x, macro, depth
     const mainCamera = backCameras.find((d) => {
       const label = (d.label || '').toLowerCase();
       return (
@@ -108,146 +106,126 @@ export default function QrScannerModal({
     return mainCamera || backCameras[0] || devices[0];
   };
 
-  // Mulai Kamera Asli Browser (Native MediaStream)
-  const startCamera = useCallback(
-    async (targetDeviceId?: string) => {
-      setIsStarting(true);
-      setErrorMessage(null);
-      hasScannedRef.current = false;
-      stopCamera();
+  // Mulai Kamera Utama Asli Browser (Native MediaStream)
+  const startCamera = useCallback(async () => {
+    setIsStarting(true);
+    setErrorMessage(null);
+    hasScannedRef.current = false;
+    stopCamera();
 
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Browser Anda tidak mendukung akses kamera.');
+      }
+
+      // Deteksi dan kunci otomatis ke kamera utama
+      let chosenDeviceId: string | undefined;
       try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          throw new Error('Browser Anda tidak mendukung akses kamera.');
-        }
-
-        // Ambil daftar kamera jika belum
-        let availableDevices = cameras;
-        try {
-          const all = await navigator.mediaDevices.enumerateDevices();
-          const videoDevs = all.filter((d) => d.kind === 'videoinput');
-          if (videoDevs.length > 0) {
-            availableDevices = videoDevs;
-            setCameras(videoDevs);
-          }
-        } catch {
-          // ignore
-        }
-
-        let chosenId = targetDeviceId || selectedCameraId;
-        if (!chosenId && availableDevices.length > 0) {
-          const best = pickBestMainCamera(availableDevices);
+        const all = await navigator.mediaDevices.enumerateDevices();
+        const videoDevs = all.filter((d) => d.kind === 'videoinput');
+        if (videoDevs.length > 0) {
+          const best = pickBestMainCamera(videoDevs);
           if (best) {
-            chosenId = best.deviceId;
-            setSelectedCameraId(best.deviceId);
+            chosenDeviceId = best.deviceId;
           }
         }
+      } catch {
+        // ignore
+      }
 
-        // Constraints prioritas kamera utama 1x
-        const constraints: MediaStreamConstraints = {
-          audio: false,
-          video: chosenId
-            ? { deviceId: { exact: chosenId } }
-            : {
-                facingMode: { ideal: 'environment' },
-                width: { ideal: 1280 },
-                height: { ideal: 720 },
-              },
-        };
+      // Constraints terkunci ke kamera utama 1x belakang
+      const constraints: MediaStreamConstraints = {
+        audio: false,
+        video: chosenDeviceId
+          ? { deviceId: { exact: chosenDeviceId } }
+          : {
+              facingMode: { ideal: 'environment' },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+      };
 
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
-        streamRef.current = stream;
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      streamRef.current = stream;
 
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-        }
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
 
-        setIsScanning(true);
-        setIsStarting(false);
+      setIsScanning(true);
+      setIsStarting(false);
 
-        // Canvas untuk pemrosesan frame jsQR
-        if (!canvasRef.current) {
-          canvasRef.current = document.createElement('canvas');
-        }
-        const canvas = canvasRef.current;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      // Canvas untuk pemrosesan frame jsQR
+      if (!canvasRef.current) {
+        canvasRef.current = document.createElement('canvas');
+      }
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-        // Loop pemindaian frame (60fps ultra-smooth)
-        const scanLoop = () => {
-          if (
-            videoRef.current &&
-            videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA &&
-            ctx
-          ) {
-            canvas.width = videoRef.current.videoWidth;
-            canvas.height = videoRef.current.videoHeight;
-            ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+      // Loop pemindaian frame (60fps ultra-smooth)
+      const scanLoop = () => {
+        if (
+          videoRef.current &&
+          videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA &&
+          ctx
+        ) {
+          canvas.width = videoRef.current.videoWidth;
+          canvas.height = videoRef.current.videoHeight;
+          ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
 
-            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const code = jsQR(imageData.data, imageData.width, imageData.height, {
-              inversionAttempts: 'dontInvert',
-            });
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: 'dontInvert',
+          });
 
-            if (code && code.data && code.data.trim()) {
-              const decodedText = code.data.trim();
-              const now = Date.now();
+          if (code && code.data && code.data.trim()) {
+            const decodedText = code.data.trim();
+            const now = Date.now();
 
-              if (continuous) {
-                // Mode Continuous: Cooldown 2 detik untuk QR yang sama
-                if (
-                  decodedText !== lastScannedTextRef.current ||
-                  now - lastScanTimeRef.current > 2000
-                ) {
-                  lastScannedTextRef.current = decodedText;
-                  lastScanTimeRef.current = now;
-                  playSuccessBeep();
-                  onScanSuccessRef.current(decodedText);
-                }
-              } else {
-                // Mode Single: Hentikan dan kirim
-                if (!hasScannedRef.current) {
-                  hasScannedRef.current = true;
-                  playSuccessBeep();
-                  stopCamera();
-                  onScanSuccessRef.current(decodedText);
-                  return;
-                }
+            if (continuous) {
+              // Mode Continuous: Cooldown 2 detik untuk QR yang sama
+              if (
+                decodedText !== lastScannedTextRef.current ||
+                now - lastScanTimeRef.current > 2000
+              ) {
+                lastScannedTextRef.current = decodedText;
+                lastScanTimeRef.current = now;
+                playSuccessBeep();
+                onScanSuccessRef.current(decodedText);
+              }
+            } else {
+              // Mode Single: Hentikan dan kirim
+              if (!hasScannedRef.current) {
+                hasScannedRef.current = true;
+                playSuccessBeep();
+                stopCamera();
+                onScanSuccessRef.current(decodedText);
+                return;
               }
             }
           }
-
-          animFrameIdRef.current = requestAnimationFrame(scanLoop);
-        };
+        }
 
         animFrameIdRef.current = requestAnimationFrame(scanLoop);
-      } catch (err: any) {
-        setIsStarting(false);
-        setIsScanning(false);
+      };
 
-        let msg = 'Kamera tidak dapat diakses.';
-        if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-          msg = 'Izin kamera ditolak. Harap izinkan akses kamera pada browser Anda.';
-        } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
-          msg = 'Kamera tidak ditemukan pada perangkat Anda.';
-        } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
-          msg = 'Kamera sedang digunakan oleh aplikasi lain. Tutup aplikasi lain lalu coba lagi.';
-        }
-        setErrorMessage(msg);
+      animFrameIdRef.current = requestAnimationFrame(scanLoop);
+    } catch (err: any) {
+      setIsStarting(false);
+      setIsScanning(false);
+
+      let msg = 'Kamera tidak dapat diakses.';
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        msg = 'Izin kamera ditolak. Harap izinkan akses kamera pada browser Anda.';
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        msg = 'Kamera tidak ditemukan pada perangkat Anda.';
+      } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+        msg = 'Kamera sedang digunakan oleh aplikasi lain. Tutup aplikasi lain lalu coba lagi.';
       }
-    },
-    [cameras, selectedCameraId, continuous, stopCamera]
-  );
-
-  // Ganti Lensa Kamera
-  const handleSwitchCamera = () => {
-    if (cameras.length <= 1) return;
-    const currentIndex = cameras.findIndex((c) => c.deviceId === selectedCameraId);
-    const nextIndex = (currentIndex + 1) % cameras.length;
-    const nextCam = cameras[nextIndex];
-    setSelectedCameraId(nextCam.deviceId);
-    startCamera(nextCam.deviceId);
-  };
+      setErrorMessage(msg);
+    }
+  }, [continuous, stopCamera]);
 
   // Inisialisasi awal
   useEffect(() => {
@@ -278,31 +256,17 @@ export default function QrScannerModal({
           <span className="font-bold text-sm text-slate-800">{title}</span>
         </div>
 
-        <div className="flex items-center gap-2">
-          {cameras.length > 1 && (
-            <button
-              type="button"
-              onClick={handleSwitchCamera}
-              className="py-1 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-[11px] rounded-xl flex items-center gap-1.5 transition cursor-pointer"
-              title="Ganti Lensa Kamera"
-            >
-              <SwitchCamera className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Ganti Kamera</span>
-            </button>
-          )}
-
-          <span
-            className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
-              isScanning
-                ? 'text-emerald-600 bg-emerald-50'
-                : isStarting
-                ? 'text-amber-600 bg-amber-50 animate-pulse'
-                : 'text-rose-600 bg-rose-50'
-            }`}
-          >
-            {isScanning ? 'Aktif' : isStarting ? 'Menghubungkan...' : 'Mati'}
-          </span>
-        </div>
+        <span
+          className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+            isScanning
+              ? 'text-emerald-600 bg-emerald-50'
+              : isStarting
+              ? 'text-amber-600 bg-amber-50 animate-pulse'
+              : 'text-rose-600 bg-rose-50'
+          }`}
+        >
+          {isScanning ? 'Kamera Utama Aktif' : isStarting ? 'Menghubungkan...' : 'Mati'}
+        </span>
       </div>
 
       {/* Camera Viewfinder (Native HTML5 Video) */}
@@ -345,7 +309,7 @@ export default function QrScannerModal({
             </p>
             <button
               type="button"
-              onClick={() => startCamera(selectedCameraId || undefined)}
+              onClick={startCamera}
               className="py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl flex items-center gap-2 transition cursor-pointer shadow-md"
             >
               <RefreshCw className="w-4 h-4" />
