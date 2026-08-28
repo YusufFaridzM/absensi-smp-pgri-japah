@@ -141,7 +141,14 @@ export default function KelolaGuruPage() {
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
+
       if (!res.ok) {
         throw new Error(data.error || 'Gagal menambahkan akun.');
       }
@@ -246,7 +253,14 @@ export default function KelolaGuruPage() {
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
+
       if (!res.ok) {
         throw new Error(data.error || 'Gagal mereset kata sandi.');
       }

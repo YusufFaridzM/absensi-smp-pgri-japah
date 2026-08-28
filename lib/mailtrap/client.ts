@@ -78,7 +78,13 @@ export async function sendMailtrapEmail({
       body: JSON.stringify(payload),
     });
 
-    const data = await response.json().catch(() => ({}));
+    const rawText = await response.text();
+    let data: any = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      data = {};
+    }
 
     if (!response.ok) {
       console.error('[MAILTRAP ERROR RESPONSE]', data);

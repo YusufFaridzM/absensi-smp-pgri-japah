@@ -82,7 +82,14 @@ export default function RegisterPage() {
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
+
       if (!res.ok) {
         throw new Error(data.error || 'Gagal mengirim kode verifikasi email.');
       }

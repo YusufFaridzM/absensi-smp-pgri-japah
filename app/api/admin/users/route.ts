@@ -3,7 +3,12 @@ import { createClient } from '@supabase/supabase-js';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    let body: any = {};
+    try {
+      body = await req.json();
+    } catch {
+      body = {};
+    }
     const { username, email, nama, role, mapel, noHp, kelasWali, password } = body;
 
     if (!username || !nama || !password) {
@@ -103,7 +108,12 @@ export async function POST(req: NextRequest) {
 // Reset Password Pengguna oleh Admin
 export async function PUT(req: NextRequest) {
   try {
-    const body = await req.json();
+    let body: any = {};
+    try {
+      body = await req.json();
+    } catch {
+      body = {};
+    }
     const { userId, newPassword } = body;
 
     if (!userId || !newPassword) {
