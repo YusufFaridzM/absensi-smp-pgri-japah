@@ -15,12 +15,14 @@ import {
   Eye,
   EyeOff,
   Phone,
+  Mail,
 } from 'lucide-react';
 import Toast from '@/components/ui/Toast';
 
 export default function RegisterPage() {
   const router = useRouter();
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [nama, setNama] = useState('');
   const [mapel, setMapel] = useState('');
   const [noHp, setNoHp] = useState('');
@@ -40,6 +42,12 @@ export default function RegisterPage() {
     e.preventDefault();
     setErrorMsg(null);
 
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setErrorMsg('Alamat email wajib diisi dengan format valid untuk konfirmasi akun.');
+      return;
+    }
+
     if (password !== confirmPassword) {
       setErrorMsg('Konfirmasi kata sandi tidak cocok.');
       return;
@@ -55,13 +63,8 @@ export default function RegisterPage() {
     try {
       const supabase = createClient();
 
-      let email = username.trim();
-      if (!email.includes('@')) {
-        email = `${email}@gmail.com`;
-      }
-
       const { data, error } = await supabase.auth.signUp({
-        email,
+        email: cleanEmail,
         password,
         options: {
           data: {
@@ -91,12 +94,24 @@ export default function RegisterPage() {
             .update(updateData)
             .eq('id', data.user.id);
         }
+
+        // Kirim email sambutan via Mailtrap API (background)
+        fetch('/api/auth/send-welcome-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: cleanEmail,
+            nama: nama.trim(),
+            role,
+            username: username.trim(),
+          }),
+        }).catch(console.error);
       }
 
-      setToastMsg('Registrasi akun berhasil! Silakan masuk.');
+      setToastMsg('Registrasi berhasil! Email konfirmasi telah dikirim via Mailtrap.');
       setTimeout(() => {
         router.push('/login');
-      }, 1000);
+      }, 1200);
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal mendaftar. Silakan periksa kembali data Anda.');
     } finally {
@@ -155,6 +170,33 @@ export default function RegisterPage() {
               placeholder="Contoh: 19820515..."
               className="w-full h-11 px-3.5 rounded-xl border border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 text-sm font-semibold text-slate-900 outline-none transition"
             />
+          </div>
+
+          {/* Email Wajib */}
+          <div>
+            <label
+              htmlFor="reg-email"
+              className="block text-xs font-bold text-slate-700 mb-1"
+            >
+              Alamat Email (Wajib untuk Konfirmasi & Reset Sandi) <span className="text-rose-500">*</span>
+            </label>
+            <div className="relative">
+              <input
+                id="reg-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama.guru@gmail.com"
+                className="w-full h-11 pl-9 pr-3.5 rounded-xl border border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 text-sm font-semibold text-slate-900 outline-none transition"
+              />
+              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
+            </div>
+            <p className="text-[10px] text-slate-400 mt-1">
+              Email akan dikirimi pesan konfirmasi via Mailtrap API dan kode jika Anda lupa sandi.
+            </p>
           </div>
 
           <div>
