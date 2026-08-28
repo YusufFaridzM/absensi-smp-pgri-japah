@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { getAuthSession } from '@/lib/auth/session';
 import { dbRepository } from '@/lib/database/repository';
 import { User, AttendanceSummary, AttendanceRecord } from '@/types';
-import Header from '@/components/layout/Header';
+import AttendanceGauge from '@/components/dashboard/AttendanceGauge';
 import {
   Users,
   QrCode,
@@ -21,6 +21,9 @@ import {
   UserCheck,
   Sparkles,
   Users2,
+  Calendar,
+  Activity,
+  Award,
 } from 'lucide-react';
 import { formatTanggalIndo, getTodayDateString } from '@/lib/utils/helper';
 
@@ -30,14 +33,34 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState<AttendanceSummary | null>(null);
   const [recentRecords, setRecentRecords] = useState<AttendanceRecord[]>([]);
   const [selectedKelas, setSelectedKelas] = useState<string>('ALL');
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Status Presensi Guru Hari Ini
   const [teacherAttendance, setTeacherAttendance] = useState<{
     recorded: boolean;
     time?: string;
     status?: string;
   } | null>(null);
 
+  // Live Digital Clock
+  const [currentTimeStr, setCurrentTimeStr] = useState<string>('');
+
   useEffect(() => {
-    async function loadSession() {
+    // Update live clock every second
+    const updateTime = () => {
+      const now = new Date();
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const seconds = String(now.getSeconds()).padStart(2, '0');
+      setCurrentTimeStr(`${hours}:${minutes}:${seconds} WIB`);
+    };
+    updateTime();
+    const interval = setInterval(updateTime, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    async function initDashboard() {
       const session = await getAuthSession();
       if (!session) {
         router.replace('/login');
@@ -45,72 +68,121 @@ export default function DashboardPage() {
       }
       setUser(session);
 
+      const today = getTodayDateString();
+
+      // Cek status presensi guru jika bukan kepala sekolah
       if (session.role !== 'kepala_sekolah') {
         const tAtt = await dbRepository.getTeacherTodayAttendance(session.id);
         setTeacherAttendance(tAtt);
       }
 
-      if (session.role === 'wali_kelas' && session.kelasWali) {
-        setSelectedKelas(session.kelasWali);
-        loadDashboardData(session.kelasWali);
-      } else {
-        loadDashboardData('ALL');
+      // Load ringkasan presensi siswa
+      let targetClass: string | undefined = undefined;
+      if (session.role === 'wali_kelas') {
+        targetClass = session.kelasWali;
+        setSelectedKelas(session.kelasWali || 'ALL');
       }
+
+      await loadAttendanceData(today, targetClass);
+      setIsLoading(false);
     }
-    
-    loadSession();
+
+    initDashboard();
   }, [router]);
 
-  const loadDashboardData = async (kelas: string) => {
-    const today = getTodayDateString();
-    const dataSummary = await dbRepository.getSummary(today, kelas);
-    const records = await dbRepository.getAttendanceRecords({
-      tanggal: today,
-      kelas: kelas,
-    });
-    setSummary(dataSummary);
-    setRecentRecords(records.slice(0, 5));
+  const loadAttendanceData = async (date: string, kelas?: string) => {
+    try {
+      const filterKelas = kelas === 'ALL' ? undefined : kelas;
+      const dataSummary = await dbRepository.getSummary(date, filterKelas);
+      setSummary(dataSummary);
+
+      const records = await dbRepository.getAttendanceRecords({
+        tanggal: date,
+        kelas: filterKelas,
+      });
+      // Ambil 5 aktivitas terbaru
+      setRecentRecords(records.slice(0, 5));
+    } catch (e) {
+      console.error('Error loading attendance data:', e);
+    }
   };
 
-  const handleClassChange = (newKelas: string) => {
-    setSelectedKelas(newKelas);
-    loadDashboardData(newKelas);
+  const handleClassChange = async (kelas: string) => {
+    setSelectedKelas(kelas);
+    setIsLoading(true);
+    await loadAttendanceData(getTodayDateString(), kelas);
+    setIsLoading(false);
   };
 
-  if (!user) return null;
-
-  const showFilter = user.role === 'admin' || user.role === 'kepala_sekolah';
-  const showSiswaMenu = user.role !== 'guru';
-  const showCetakQr = user.role === 'admin' || user.role === 'wali_kelas';
-  
-  let subtitle = '';
-  if (user.role === 'kepala_sekolah') subtitle = 'Dashboard Kepala Sekolah';
-  else if (user.role === 'admin') subtitle = 'Dashboard Admin';
-  else if (user.role === 'guru') subtitle = 'Dashboard Guru';
-  else subtitle = `Wali Kelas ${user.kelasWali || ''}`;
+  if (!user) {
+    return null;
+  }
 
   const todayStr = formatTanggalIndo(getTodayDateString());
+  const showFilter = user.role === 'admin' || user.role === 'kepala_sekolah';
+  const showSiswaMenu = user.role === 'wali_kelas' || user.role === 'admin' || user.role === 'kepala_sekolah';
+  const showCetakQr = user.role === 'admin';
 
   return (
-    <div className="py-4 px-4 max-w-md md:max-w-2xl mx-auto animate-fade-in">
-      <Header
-        user={user}
-        title="SMP PGRI Japah"
-        subtitle={subtitle}
-      />
+    <div className="py-4 px-4 max-w-md md:max-w-xl mx-auto animate-fade-in pb-28">
+      {/* 1. HERO ROYAL NAVY CARD (Option B Header) */}
+      <div className="bg-[#0f172a] rounded-3xl p-5 text-white shadow-xl shadow-slate-900/20 mb-4 border border-slate-800 relative overflow-hidden">
+        {/* Subtle Ambient Glow */}
+        <div className="absolute top-0 right-0 w-48 h-48 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-36 h-36 bg-indigo-600/10 rounded-full blur-2xl pointer-events-none" />
 
-      {/* Filter Kelas untuk Admin, Kepala Sekolah & Developer */}
+        <div className="relative z-10 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {/* School Crest / Badge */}
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400/20 to-yellow-600/20 border border-amber-400/30 flex items-center justify-center shadow-inner">
+              <Award className="w-6 h-6 text-amber-300" />
+            </div>
+
+            <div>
+              <span className="text-[10px] font-black text-blue-300 uppercase tracking-widest block">
+                SMP PGRI JAPAH
+              </span>
+              <h1 className="text-base font-extrabold text-white leading-tight">
+                {user.nama}
+              </h1>
+              <span className="inline-block mt-0.5 px-2 py-0.5 bg-white/10 rounded-md text-[10px] font-bold text-slate-300">
+                {user.role === 'kepala_sekolah'
+                  ? 'Kepala Sekolah'
+                  : user.role === 'wali_kelas'
+                  ? `Wali Kelas ${user.kelasWali}`
+                  : user.role === 'admin'
+                  ? 'Administrator'
+                  : 'Guru Mata Pelajaran'}
+              </span>
+            </div>
+          </div>
+
+          {/* Live Digital Clock & Live Status Pill */}
+          <div className="text-right">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-black tracking-wider uppercase mb-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Live Status</span>
+            </div>
+            <div className="text-sm font-black text-white font-mono tracking-tight">
+              {currentTimeStr || '08:00:00 WIB'}
+            </div>
+            <div className="text-[10px] text-slate-400 font-medium">{todayStr}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Kelas (Khusus Admin / Kepala Sekolah) */}
       {showFilter && (
-        <div className="mb-4 flex items-center justify-between bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-          <span className="text-xs font-bold text-slate-700">Filter Monitoring:</span>
+        <div className="mb-4 flex items-center justify-between bg-white p-2.5 rounded-2xl border border-slate-200 shadow-sm">
+          <span className="text-xs font-bold text-slate-700 ml-1">Filter Kelas:</span>
           <div className="flex gap-1.5">
             {['ALL', '7', '8', '9'].map((k) => (
               <button
                 key={k}
                 onClick={() => handleClassChange(k)}
-                className={`px-3 py-1 text-xs font-bold rounded-xl transition ${
+                className={`px-3 py-1 text-xs font-extrabold rounded-xl transition ${
                   selectedKelas === k
-                    ? 'bg-blue-600 text-white shadow-sm'
+                    ? 'bg-[#0f172a] text-white shadow-sm'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
@@ -121,241 +193,260 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Main Stats Card */}
-      <div className="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-3xl p-5 text-white shadow-xl shadow-blue-500/20 mb-5 relative overflow-hidden">
-        <div className="relative z-10">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-xs text-blue-100 font-semibold uppercase tracking-wider">
-                Presensi Hari Ini
-              </p>
-              <h2 className="text-lg font-black mt-0.5">{todayStr}</h2>
-            </div>
-            <div className="bg-white/20 backdrop-blur-md px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5">
-              <TrendingUp className="w-3.5 h-3.5" />
-              <span>{summary?.persentaseKehadiran || 0}% Hadir</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-4 gap-2 mt-5">
-            <div className="bg-white/15 backdrop-blur-sm rounded-2xl p-2.5 text-center">
-              <span className="text-xs text-blue-100 block font-semibold">Hadir</span>
-              <span className="text-lg font-black mt-1 block text-emerald-300">
-                {summary?.totalHadir || 0}
-              </span>
-            </div>
-            <div className="bg-white/15 backdrop-blur-sm rounded-2xl p-2.5 text-center">
-              <span className="text-xs text-blue-100 block font-semibold">Izin</span>
-              <span className="text-lg font-black mt-1 block text-blue-200">
-                {summary?.totalIzin || 0}
-              </span>
-            </div>
-            <div className="bg-white/15 backdrop-blur-sm rounded-2xl p-2.5 text-center">
-              <span className="text-xs text-blue-100 block font-semibold">Sakit</span>
-              <span className="text-lg font-black mt-1 block text-amber-300">
-                {summary?.totalSakit || 0}
-              </span>
-            </div>
-            <div className="bg-white/15 backdrop-blur-sm rounded-2xl p-2.5 text-center">
-              <span className="text-xs text-blue-100 block font-semibold">Alpa</span>
-              <span className="text-lg font-black mt-1 block text-rose-300">
-                {summary?.totalAlpa || 0}
-              </span>
-            </div>
-          </div>
-        </div>
+      {/* 2. ATTENDANCE PROGRESS GAUGE (Semi-Circular Speedometer) */}
+      <div className="mb-4">
+        <AttendanceGauge summary={summary} />
       </div>
 
-      {/* Teacher Attendance Quick Banner (for Guru, Wali Kelas, Admin) */}
+      {/* 3. STATUS PRESENSI GURU MANDIRI (Bagi Guru & Wali Kelas) */}
       {user.role !== 'kepala_sekolah' && (
-        <div className="mb-5 bg-white rounded-3xl p-4 border border-indigo-100 shadow-sm flex items-center justify-between">
+        <div className="mb-4 bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className={`w-11 h-11 rounded-2xl flex items-center justify-center font-bold ${
-              teacherAttendance?.recorded
-                ? 'bg-emerald-50 text-emerald-600'
-                : 'bg-indigo-50 text-indigo-600 animate-pulse'
-            }`}>
+            <div
+              className={`w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 ${
+                teacherAttendance?.recorded
+                  ? 'bg-emerald-50 text-emerald-600 border border-emerald-200'
+                  : 'bg-amber-50 text-amber-600 border border-amber-200 animate-pulse'
+              }`}
+            >
               <UserCheck className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
-                Presensi Mandiri Anda
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
+                Presensi Guru Hari Ini
               </span>
-              <h4 className="text-xs font-black text-slate-800">
-                {teacherAttendance?.recorded ? (
-                  <span className="text-emerald-700 font-bold">
-                    Sudah Hadir • {teacherAttendance.time} WIB
-                  </span>
-                ) : (
-                  <span className="text-amber-600 font-bold">
-                    Belum Presensi Hari Ini
-                  </span>
-                )}
-              </h4>
+              <p className="text-xs font-extrabold text-slate-900">
+                {teacherAttendance?.recorded
+                  ? `Sudah Hadir (${teacherAttendance.time?.slice(0, 5)} WIB)`
+                  : 'Belum Melakukan Presensi'}
+              </p>
             </div>
           </div>
+
           <Link
             href="/scan-guru"
-            className={`py-2 px-3.5 rounded-xl text-xs font-extrabold transition shadow-sm flex items-center gap-1 ${
+            className={`py-2 px-3.5 rounded-xl font-extrabold text-xs flex items-center gap-1.5 transition ${
               teacherAttendance?.recorded
-                ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/20'
+                ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                : 'bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20'
             }`}
           >
-            {teacherAttendance?.recorded ? 'Lihat' : 'Absen Sekarang'}
+            {teacherAttendance?.recorded ? 'Lihat QR' : 'Absen Sekarang'}
             <ChevronRight className="w-3.5 h-3.5" />
           </Link>
         </div>
       )}
 
-      {/* Action Shortcut Buttons */}
-      <div className="grid grid-cols-3 gap-3 mb-6">
-        {user.role === 'kepala_sekolah' ? (
-          <Link
-            href="/qr-guru"
-            className="bg-white hover:bg-indigo-50/50 p-4 rounded-3xl border border-indigo-200/80 shadow-sm flex flex-col items-center text-center transition group col-span-1"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mb-2 shadow-md shadow-indigo-500/20 group-hover:scale-110 transition">
-              <QrCode className="w-6 h-6" />
-            </div>
-            <span className="text-xs font-bold text-slate-800">QR Guru</span>
-            <span className="text-[10px] text-indigo-600 font-semibold">Pusat Absen</span>
-          </Link>
-        ) : (
-          <Link
-            href="/scan-guru"
-            className="bg-white hover:bg-indigo-50/50 p-4 rounded-3xl border border-indigo-200/80 shadow-sm flex flex-col items-center text-center transition group"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mb-2 shadow-md shadow-indigo-500/20 group-hover:scale-110 transition">
-              <UserCheck className="w-6 h-6" />
-            </div>
-            <span className="text-xs font-bold text-slate-800">Absen Guru</span>
-            <span className="text-[10px] text-indigo-600 font-semibold">Scan QR KS</span>
-          </Link>
-        )}
+      {/* 4. BENTO ACTION GRID */}
+      <div className="mb-4">
+        <h3 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2.5 px-1">
+          Menu & Akses Cepat
+        </h3>
 
-        {user.role !== 'kepala_sekolah' && (
-          <Link
-            href="/scan"
-            className="bg-white hover:bg-blue-50/50 p-4 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col items-center text-center transition group"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center mb-2 shadow-md shadow-blue-500/20 group-hover:scale-110 transition">
-              <QrCode className="w-6 h-6" />
-            </div>
-            <span className="text-xs font-bold text-slate-800">Scan Siswa</span>
-            <span className="text-[10px] text-slate-400">Presensi Murid</span>
-          </Link>
-        )}
-
-        {showSiswaMenu && (
-          <Link
-            href="/siswa"
-            className="bg-white hover:bg-emerald-50/50 p-4 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col items-center text-center transition group"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center mb-2 shadow-md shadow-emerald-500/20 group-hover:scale-110 transition">
-              <Users className="w-6 h-6" />
-            </div>
-            <span className="text-xs font-bold text-slate-800">Data Murid</span>
-            <span className="text-[10px] text-slate-400">Kelola Siswa</span>
-          </Link>
-        )}
-
-        {showCetakQr && (
-          <Link
-            href="/cetak-qr"
-            className="bg-white hover:bg-purple-50/50 p-4 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col items-center text-center transition group"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-purple-600 text-white flex items-center justify-center mb-2 shadow-md shadow-purple-500/20 group-hover:scale-110 transition">
-              <Printer className="w-6 h-6" />
-            </div>
-            <span className="text-xs font-bold text-slate-800">Cetak QR</span>
-            <span className="text-[10px] text-slate-400">Format A4</span>
-          </Link>
-        )}
-
-        {user.role === 'admin' && (
-          <>
-            <Link
-              href="/guru"
-              className="bg-white hover:bg-blue-50/50 p-4 rounded-3xl border border-blue-200/80 shadow-sm flex flex-col items-center text-center transition group"
-            >
-              <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center mb-2 shadow-md shadow-blue-500/20 group-hover:scale-110 transition">
-                <Users2 className="w-6 h-6" />
-              </div>
-              <span className="text-xs font-bold text-slate-800">Kelola Guru</span>
-              <span className="text-[10px] text-blue-600 font-semibold">Data Akun</span>
-            </Link>
-
+        <div className="grid grid-cols-2 gap-2.5">
+          {/* Action 1: Scan Siswa (atau QR Guru untuk Kepala Sekolah) */}
+          {user.role === 'kepala_sekolah' ? (
             <Link
               href="/qr-guru"
-              className="bg-white hover:bg-indigo-50/50 p-4 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col items-center text-center transition group"
+              className="bg-white hover:bg-indigo-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
             >
-              <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mb-2 shadow-md shadow-indigo-500/20 group-hover:scale-110 transition">
-                <QrCode className="w-6 h-6" />
+              <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/20 group-hover:scale-110 transition">
+                <QrCode className="w-5 h-5" />
               </div>
-              <span className="text-xs font-bold text-slate-800">QR Guru</span>
-              <span className="text-[10px] text-slate-400">Pusat KS</span>
+              <div>
+                <span className="text-xs font-extrabold text-slate-900 block leading-tight">
+                  Layar QR Guru
+                </span>
+                <span className="text-[10px] text-indigo-600 font-bold">Pusat Absen KS</span>
+              </div>
             </Link>
-          </>
-        )}
-      </div>
+          ) : (
+            <Link
+              href="/scan"
+              className="bg-white hover:bg-blue-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-110 transition">
+                <QrCode className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-xs font-extrabold text-slate-900 block leading-tight">
+                  Scan QR Siswa
+                </span>
+                <span className="text-[10px] text-blue-600 font-bold">Presensi Cepat</span>
+              </div>
+            </Link>
+          )}
 
-      {/* Live Feed Presensi Terkini */}
-      <div className="mb-6">
-        <div className="flex items-center justify-between mb-3 px-1">
-          <h3 className="font-extrabold text-sm text-slate-900">
-            Aktivitas Presensi Terkini
-          </h3>
+          {/* Action 2: Rekapitulasi Data */}
           <Link
             href="/rekap"
-            className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1"
+            className="bg-white hover:bg-purple-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
+          >
+            <div className="w-10 h-10 rounded-2xl bg-purple-600 text-white flex items-center justify-center shadow-md shadow-purple-500/20 group-hover:scale-110 transition">
+              <FileSpreadsheet className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-xs font-extrabold text-slate-900 block leading-tight">
+                Rekap Presensi
+              </span>
+              <span className="text-[10px] text-purple-600 font-bold">Laporan & CSV</span>
+            </div>
+          </Link>
+
+          {/* Action 3: Data Siswa (Jika ada akses) */}
+          {showSiswaMenu && (
+            <Link
+              href="/siswa"
+              className="bg-white hover:bg-emerald-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 group-hover:scale-110 transition">
+                <Users className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-xs font-extrabold text-slate-900 block leading-tight">
+                  Data Murid
+                </span>
+                <span className="text-[10px] text-emerald-600 font-bold">Kelola Siswa</span>
+              </div>
+            </Link>
+          )}
+
+          {/* Action 4: Kelola Guru (Khusus Admin) */}
+          {user.role === 'admin' && (
+            <Link
+              href="/guru"
+              className="bg-white hover:bg-amber-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-amber-600 text-white flex items-center justify-center shadow-md shadow-amber-500/20 group-hover:scale-110 transition">
+                <Users2 className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-xs font-extrabold text-slate-900 block leading-tight">
+                  Kelola Guru
+                </span>
+                <span className="text-[10px] text-amber-600 font-bold">Data Pengguna</span>
+              </div>
+            </Link>
+          )}
+
+          {/* Action 5: Cetak QR (Khusus Admin) */}
+          {showCetakQr && (
+            <Link
+              href="/cetak-qr"
+              className="bg-white hover:bg-slate-50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-slate-700 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition">
+                <Printer className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-xs font-extrabold text-slate-900 block leading-tight">
+                  Cetak QR
+                </span>
+                <span className="text-[10px] text-slate-500 font-bold">Format A4</span>
+              </div>
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {/* 5. LIVE STUDENT CHECK-IN FEED (Option B Live List) */}
+      <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm mb-4">
+        <div className="flex items-center justify-between mb-3.5">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">
+              Live Student Check-in
+            </h3>
+          </div>
+          <Link
+            href="/rekap"
+            className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-0.5"
           >
             Lihat Semua
-            <ChevronRight className="w-3.5 h-3.5" />
+            <ChevronRight className="w-3 h-3" />
           </Link>
         </div>
 
         {recentRecords.length === 0 ? (
-          <div className="bg-white rounded-3xl p-6 text-center border border-slate-200 shadow-sm">
-            <p className="text-xs font-semibold text-slate-400">
-              Belum ada presensi yang tercatat hari ini.
+          <div className="text-center py-6">
+            <Clock className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+            <p className="text-xs font-bold text-slate-600">Belum ada aktivitas presensi hari ini</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">
+              Gunakan menu Scan QR Siswa untuk mencatat kehadiran.
             </p>
           </div>
         ) : (
           <div className="space-y-2.5">
-            {recentRecords.map((item) => (
+            {recentRecords.map((record) => (
               <div
-                key={item.id}
-                className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between"
+                key={record.id}
+                className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 border border-slate-100 hover:bg-slate-100/60 transition"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center font-bold text-xs text-slate-700">
-                    {item.kelas}
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 text-blue-700 font-black text-xs flex items-center justify-center border border-blue-200">
+                    {record.nama.charAt(0)}
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-xs text-slate-900 leading-tight">
-                      {item.nama}
+                    <h4 className="text-xs font-extrabold text-slate-900 leading-tight">
+                      {record.nama}
                     </h4>
-                    <p className="text-[11px] text-slate-500">Pukul {item.waktu}</p>
+                    <p className="text-[10px] text-slate-500 font-medium">
+                      Kelas {record.kelas} • Dicatat oleh: {record.recordedBy}
+                    </p>
                   </div>
                 </div>
-                <span
-                  className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
-                    item.status === 'HADIR'
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : item.status === 'IZIN'
-                      ? 'bg-blue-50 text-blue-700'
-                      : item.status === 'SAKIT'
-                      ? 'bg-amber-50 text-amber-700'
-                      : 'bg-rose-50 text-rose-700'
-                  }`}
-                >
-                  {item.status}
-                </span>
+
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      record.status === 'HADIR'
+                        ? 'bg-emerald-500'
+                        : record.status === 'IZIN'
+                        ? 'bg-amber-400'
+                        : record.status === 'SAKIT'
+                        ? 'bg-orange-500'
+                        : 'bg-rose-500'
+                    }`}
+                  />
+                  <span className="text-[11px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200">
+                    {record.waktu.slice(0, 5)} WIB
+                  </span>
+                </div>
               </div>
             ))}
           </div>
         )}
+      </div>
+
+      {/* 6. TODAY'S OVERVIEW CARDS (Bottom Widgets) */}
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm">
+          <span className="text-[10px] font-bold text-slate-400 block mb-1">
+            Total Siswa Terdaftar
+          </span>
+          <div className="flex items-baseline justify-between">
+            <span className="text-2xl font-black text-slate-900">
+              {summary?.totalSiswa || 0}
+            </span>
+            <Users className="w-5 h-5 text-slate-300" />
+          </div>
+          <span className="text-[10px] text-slate-400 font-medium">Semua kelas</span>
+        </div>
+
+        <div className="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm">
+          <span className="text-[10px] font-bold text-slate-400 block mb-1">
+            Siswa Hadir Hari Ini
+          </span>
+          <div className="flex items-baseline justify-between">
+            <span className="text-2xl font-black text-[#1e3a8a]">
+              {summary?.totalHadir || 0}
+            </span>
+            <CheckCircle className="w-5 h-5 text-blue-500" />
+          </div>
+          <span className="text-[10px] text-emerald-600 font-bold">
+            {summary?.persentaseKehadiran || 0}% Kehadiran
+          </span>
+        </div>
       </div>
     </div>
   );

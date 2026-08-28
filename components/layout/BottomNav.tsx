@@ -3,7 +3,15 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, QrCode, Users, FileSpreadsheet, UserCircle, UserCheck, Users2 } from 'lucide-react';
+import {
+  LayoutDashboard,
+  QrCode,
+  Users,
+  FileSpreadsheet,
+  UserCircle,
+  UserCheck,
+  Users2,
+} from 'lucide-react';
 import { getAuthSession } from '@/lib/auth/session';
 import { UserRole } from '@/types';
 
@@ -72,8 +80,8 @@ export default function BottomNav() {
   const navItems = getNavItems();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg pb-[env(safe-area-inset-bottom)] no-print">
-      <div className="max-w-md md:max-w-xl mx-auto flex justify-around items-center h-16 px-2">
+    <div className="fixed bottom-4 left-0 right-0 z-40 px-3 pointer-events-none no-print">
+      <nav className="max-w-md md:max-w-xl mx-auto bg-white/90 backdrop-blur-xl border border-slate-200/90 shadow-2xl shadow-slate-900/10 rounded-full px-2 py-1.5 flex items-center justify-around pointer-events-auto transition-all">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
@@ -81,20 +89,22 @@ export default function BottomNav() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center flex-1 min-w-[56px] min-h-[48px] px-1 py-1 rounded-2xl transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1.5 transition-all duration-300 ${
                 isActive
-                  ? 'text-blue-600 font-bold scale-105'
-                  : 'text-slate-500 hover:text-slate-800 font-medium'
+                  ? 'bg-[#0f172a] text-white font-extrabold px-3.5 py-2 rounded-full shadow-md scale-105'
+                  : 'text-slate-500 hover:text-slate-900 font-bold px-2.5 py-2 rounded-full hover:bg-slate-100/80'
               }`}
             >
-              <Icon className={`w-5 h-5 mb-1 ${isActive ? 'stroke-[2.5]' : 'stroke-2'}`} />
-              <span className="text-[11px] whitespace-nowrap overflow-hidden text-ellipsis">
-                {item.label}
-              </span>
+              <Icon className={`w-4 h-4 ${isActive ? 'stroke-[2.5]' : 'stroke-2'}`} />
+              {isActive && (
+                <span className="text-xs whitespace-nowrap animate-fade-in">
+                  {item.label}
+                </span>
+              )}
             </Link>
           );
         })}
-      </div>
-    </nav>
+      </nav>
+    </div>
   );
 }
