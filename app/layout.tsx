@@ -12,18 +12,29 @@ const urbanist = Urbanist({
 });
 
 export const metadata: Metadata = {
-  title: 'Absensi SMP PGRI Japah',
-  description: 'Sistem Informasi Absensi Siswa SMP PGRI Japah',
-  manifest: '/manifest.webmanifest',
+  title: 'Presensi SMP PGRI 1 Japah',
+  description: 'Sistem Informasi Presensi Digital Siswa & Guru SMP PGRI 1 Japah Kabupaten Blora',
+  manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'default',
-    title: 'Absensi PGRI Japah',
+    statusBarStyle: 'black-translucent',
+    title: 'Presensi PGRI',
+  },
+  icons: {
+    icon: [
+      { url: '/favicon.ico' },
+      { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
+    shortcut: '/favicon.ico',
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#2563EB',
+  themeColor: '#0f172a',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -38,7 +49,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="id" className={urbanist.variable}>
-      <body className="font-sans antialiased bg-slate-50 text-slate-900 min-h-screen">
+      <body className="font-sans antialiased bg-[#f8fafc] text-slate-900 min-h-screen">
         <PwaPrompt />
         <div className="min-h-screen pb-[calc(env(safe-area-inset-bottom)+76px)] pt-[env(safe-area-inset-top)]">
           {children}

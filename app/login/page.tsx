@@ -256,11 +256,15 @@ export default function LoginPage() {
       <div className="bg-[#0f172a] rounded-3xl p-6 text-white text-center shadow-xl shadow-slate-900/20 mb-4 border border-slate-800 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/15 rounded-full blur-2xl pointer-events-none" />
         
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400/20 to-yellow-600/20 border border-amber-400/30 mx-auto flex items-center justify-center font-black text-2xl shadow-inner mb-3 text-amber-300">
-          <Award className="w-7 h-7" />
+        <div className="w-16 h-16 rounded-3xl bg-white/95 p-1.5 border border-amber-400/30 mx-auto flex items-center justify-center shadow-lg mb-3">
+          <img
+            src="/icons/logo.png"
+            alt="Logo SMP PGRI 1 Japah"
+            className="w-full h-full object-contain"
+          />
         </div>
         <h1 className="text-xl font-black text-white tracking-tight">
-          SMP PGRI JAPAH
+          SMP PGRI 1 JAPAH
         </h1>
         <p className="text-xs font-semibold text-blue-200/80 mt-0.5">
           Sistem Presensi Digital Siswa & Guru

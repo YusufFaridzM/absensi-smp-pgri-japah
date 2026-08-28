@@ -134,13 +134,17 @@ export default function DashboardPage() {
         <div className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-3">
             {/* School Crest / Badge */}
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400/20 to-yellow-600/20 border border-amber-400/30 flex items-center justify-center shadow-inner">
-              <Award className="w-6 h-6 text-amber-300" />
+            <div className="w-12 h-12 rounded-2xl bg-white/95 p-1 border border-amber-400/30 flex items-center justify-center shadow-md flex-shrink-0">
+              <img
+                src="/icons/logo.png"
+                alt="Logo SMP PGRI 1 Japah"
+                className="w-full h-full object-contain"
+              />
             </div>
 
             <div>
               <span className="text-[10px] font-black text-blue-300 uppercase tracking-widest block">
-                SMP PGRI JAPAH
+                SMP PGRI 1 JAPAH
               </span>
               <h1 className="text-base font-extrabold text-white leading-tight">
                 {user.nama}

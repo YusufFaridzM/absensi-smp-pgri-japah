@@ -27,12 +27,16 @@ export default function Header({ user, title, subtitle }: HeaderProps) {
         <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/10 rounded-full blur-2xl pointer-events-none" />
 
         <div className="relative z-10 flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400/20 to-yellow-600/20 border border-amber-400/30 flex items-center justify-center text-amber-300 shadow-inner flex-shrink-0">
-            <Award className="w-5 h-5" />
+          <div className="w-11 h-11 rounded-2xl bg-white/95 p-1 border border-amber-400/30 flex items-center justify-center shadow-md flex-shrink-0">
+            <img
+              src="/icons/logo.png"
+              alt="Logo SMP PGRI 1 Japah"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
             <h1 className="text-base font-extrabold text-white leading-tight">
-              {title || 'SMP PGRI JAPAH'}
+              {title || 'SMP PGRI 1 JAPAH'}
             </h1>
             <p className="text-xs text-slate-300 font-medium mt-0.5">
               {subtitle || (user ? `${user.nama}` : 'Sistem Presensi Digital')}
