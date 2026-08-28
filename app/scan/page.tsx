@@ -148,23 +148,28 @@ export default function ScanPage() {
         />
       )}
 
-      {/* Top Header */}
-      <div className="flex items-center gap-3 mb-4">
-        <Link
-          href="/dashboard"
-          className="w-10 h-10 rounded-2xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center hover:bg-slate-50 transition shadow-sm"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <div className="flex-1">
-          <h1 className="text-lg font-black text-slate-900 leading-tight">
-            Presensi Siswa
-          </h1>
-          <p className="text-xs text-slate-500 font-medium">Scan Otomatis Cepat (Auto-Scan)</p>
+      {/* Top Header Royal Navy */}
+      <div className="bg-[#0f172a] text-white p-4 rounded-3xl border border-slate-800 shadow-xl shadow-slate-900/15 flex items-center justify-between mb-4 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/10 rounded-full blur-2xl pointer-events-none" />
+        
+        <div className="relative z-10 flex items-center gap-3">
+          <Link
+            href="/dashboard"
+            className="w-10 h-10 rounded-2xl bg-white/10 hover:bg-white/20 text-white border border-white/15 flex items-center justify-center transition shadow-sm"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Link>
+          <div>
+            <h1 className="text-base font-extrabold text-white leading-tight">
+              Scan Presensi Siswa
+            </h1>
+            <p className="text-xs text-blue-200/80 font-medium mt-0.5">Pencatatan Otomatis Realtime</p>
+          </div>
         </div>
+
         <Link
           href="/scan-guru"
-          className="px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 text-[11px] font-extrabold hover:bg-indigo-100 transition flex items-center gap-1"
+          className="relative z-10 px-3 py-1.5 rounded-xl bg-blue-600/30 hover:bg-blue-600/50 border border-blue-400/30 text-blue-200 text-[11px] font-extrabold transition flex items-center gap-1"
         >
           <span>Absen Guru</span>
           <span>➔</span>

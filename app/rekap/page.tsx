@@ -173,13 +173,13 @@ export default function RekapPage() {
       />
 
       {/* Tab Switcher: Presensi Siswa vs Presensi Guru */}
-      <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm mb-5">
+      <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm mb-4">
         <button
           type="button"
           onClick={() => setActiveTab('siswa')}
           className={`flex-1 py-2.5 px-3 rounded-xl font-black text-xs transition flex items-center justify-center gap-2 cursor-pointer ${
             activeTab === 'siswa'
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+              ? 'bg-[#0f172a] text-white shadow-md'
               : 'text-slate-500 hover:text-slate-800'
           }`}
         >
@@ -192,7 +192,7 @@ export default function RekapPage() {
           onClick={() => setActiveTab('guru')}
           className={`flex-1 py-2.5 px-3 rounded-xl font-black text-xs transition flex items-center justify-center gap-2 cursor-pointer ${
             activeTab === 'guru'
-              ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/20'
+              ? 'bg-[#0f172a] text-white shadow-md'
               : 'text-slate-500 hover:text-slate-800'
           }`}
         >

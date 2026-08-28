@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { LogOut, ShieldAlert } from 'lucide-react';
+import { LogOut, Award, ChevronRight } from 'lucide-react';
 import { User } from '@/types';
 import { clearClientSession } from '@/lib/auth/session';
 import { useRouter } from 'next/navigation';
@@ -21,31 +21,35 @@ export default function Header({ user, title, subtitle }: HeaderProps) {
   };
 
   return (
-    <header className="mb-6">
+    <header className="mb-4">
+      <div className="bg-[#0f172a] text-white p-4 rounded-3xl border border-slate-800 shadow-xl shadow-slate-900/15 flex items-center justify-between relative overflow-hidden">
+        {/* Subtle Ambient Glow */}
+        <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/10 rounded-full blur-2xl pointer-events-none" />
 
-      <div className="flex items-center justify-between bg-white p-4 rounded-3xl border border-slate-200/80 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-extrabold text-xl shadow-md shadow-blue-500/20">
-            P
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400/20 to-yellow-600/20 border border-amber-400/30 flex items-center justify-center text-amber-300 shadow-inner flex-shrink-0">
+            <Award className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-base font-extrabold text-slate-900 leading-tight">
-              {title || 'SMP PGRI Japah'}
+            <h1 className="text-base font-extrabold text-white leading-tight">
+              {title || 'SMP PGRI JAPAH'}
             </h1>
-            <p className="text-xs font-medium text-slate-500">
-              {subtitle || (user ? `${user.nama} (${user.role.split('_').join(' ').toUpperCase()})` : 'Sistem Presensi Siswa')}
+            <p className="text-xs text-slate-300 font-medium mt-0.5">
+              {subtitle || (user ? `${user.nama}` : 'Sistem Presensi Digital')}
             </p>
           </div>
         </div>
 
         {user && (
-          <button
-            onClick={handleLogout}
-            title="Keluar Akun"
-            className="w-10 h-10 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-200 flex items-center justify-center transition"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+          <div className="relative z-10 flex items-center gap-2">
+            <button
+              onClick={handleLogout}
+              title="Keluar Akun"
+              className="w-10 h-10 rounded-2xl bg-white/10 hover:bg-rose-500/20 text-slate-300 hover:text-rose-400 border border-white/10 hover:border-rose-500/30 flex items-center justify-center transition cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
         )}
       </div>
     </header>

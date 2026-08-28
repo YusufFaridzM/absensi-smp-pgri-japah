@@ -118,21 +118,25 @@ export default function ScanGuruPage() {
         />
       )}
 
-      {/* Top Bar Navigation */}
-      <div className="flex items-center gap-3 mb-5">
-        <Link
-          href="/dashboard"
-          className="w-10 h-10 rounded-2xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center hover:bg-slate-50 transition shadow-sm"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <div>
-          <h1 className="text-lg font-black text-slate-900 leading-tight">
-            Presensi Mandiri Guru
-          </h1>
-          <p className="text-xs text-slate-500 font-medium">
-            Scan QR Code di Layar Kepala Sekolah
-          </p>
+      {/* Top Bar Navigation Royal Navy */}
+      <div className="bg-[#0f172a] text-white p-4 rounded-3xl border border-slate-800 shadow-xl shadow-slate-900/15 flex items-center justify-between mb-4 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-600/15 rounded-full blur-2xl pointer-events-none" />
+        
+        <div className="relative z-10 flex items-center gap-3">
+          <Link
+            href="/dashboard"
+            className="w-10 h-10 rounded-2xl bg-white/10 hover:bg-white/20 text-white border border-white/15 flex items-center justify-center transition shadow-sm"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Link>
+          <div>
+            <h1 className="text-base font-extrabold text-white leading-tight">
+              Presensi Mandiri Guru
+            </h1>
+            <p className="text-xs text-blue-200/80 font-medium mt-0.5">
+              Scan QR Code di Layar Kepala Sekolah
+            </p>
+          </div>
         </div>
       </div>
 

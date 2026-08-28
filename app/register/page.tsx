@@ -217,22 +217,24 @@ export default function RegisterPage() {
         />
       )}
 
-      <div className="flex items-center gap-3 mb-6">
+      <div className="bg-[#0f172a] rounded-3xl p-5 text-white shadow-xl shadow-slate-900/20 mb-4 border border-slate-800 relative overflow-hidden flex items-center gap-3.5">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/15 rounded-full blur-2xl pointer-events-none" />
+        
         <Link
           href="/login"
-          className="w-10 h-10 rounded-2xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center hover:bg-slate-50 transition shadow-sm"
+          className="w-10 h-10 rounded-2xl bg-white/10 hover:bg-white/20 text-white border border-white/15 flex items-center justify-center transition shadow-sm flex-shrink-0"
         >
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <div>
-          <h1 className="text-xl font-extrabold text-slate-900 leading-tight">
-            Pendaftaran Guru
+          <h1 className="text-base font-extrabold text-white leading-tight">
+            Pendaftaran Guru & Staf
           </h1>
-          <p className="text-xs text-slate-500">Buat akun presensi SMP PGRI Japah</p>
+          <p className="text-xs text-blue-200/80 mt-0.5">Sistem Presensi SMP PGRI Japah</p>
         </div>
       </div>
 
-      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xl shadow-slate-200/50">
+      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xl shadow-slate-900/5">
         {errorMsg && (
           <div className="mb-4 p-3 bg-rose-50 border border-rose-100 rounded-2xl text-rose-700 text-xs font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />

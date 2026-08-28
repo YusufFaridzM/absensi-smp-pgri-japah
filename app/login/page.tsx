@@ -19,6 +19,7 @@ import {
   KeyRound,
   ArrowRight,
   ShieldCheck,
+  Award,
 } from 'lucide-react';
 import Toast from '@/components/ui/Toast';
 
@@ -252,22 +253,24 @@ export default function LoginPage() {
         onClose={() => setToastMsg(null)}
       />
 
-      <div className="text-center mb-6">
-        <div className="w-16 h-16 bg-blue-600 text-white rounded-3xl mx-auto flex items-center justify-center font-black text-2xl shadow-xl shadow-blue-500/25 mb-4">
-          P
+      <div className="bg-[#0f172a] rounded-3xl p-6 text-white text-center shadow-xl shadow-slate-900/20 mb-4 border border-slate-800 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/15 rounded-full blur-2xl pointer-events-none" />
+        
+        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400/20 to-yellow-600/20 border border-amber-400/30 mx-auto flex items-center justify-center font-black text-2xl shadow-inner mb-3 text-amber-300">
+          <Award className="w-7 h-7" />
         </div>
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+        <h1 className="text-xl font-black text-white tracking-tight">
           SMP PGRI JAPAH
         </h1>
-        <p className="text-xs font-semibold text-slate-500 mt-1">
-          Sistem Presensi Siswa Digital
+        <p className="text-xs font-semibold text-blue-200/80 mt-0.5">
+          Sistem Presensi Digital Siswa & Guru
         </p>
       </div>
 
-      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xl shadow-slate-200/50">
-        <h2 className="text-base font-extrabold text-slate-900 mb-1">Masuk Akun</h2>
+      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xl shadow-slate-900/5">
+        <h2 className="text-base font-extrabold text-slate-900 mb-1">Masuk ke Akun Anda</h2>
         <p className="text-xs text-slate-500 mb-5">
-          Gunakan NIP / Username & Password terdaftar
+          Gunakan NIP / Username / Email terdaftar
         </p>
 
         {errorMsg && (
