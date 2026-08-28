@@ -6,6 +6,26 @@ export async function updateSession(request: NextRequest) {
     request,
   })
 
+  const path = request.nextUrl.pathname;
+
+  // 1. Lewatkan aset publik PWA, ikon, service worker, manifest, dan favicon tanpa auth redirect
+  const isPublicAsset =
+    path.startsWith('/_next') ||
+    path.startsWith('/icons') ||
+    path.startsWith('/api/auth') ||
+    path === '/manifest.json' ||
+    path === '/manifest.webmanifest' ||
+    path === '/sw.js' ||
+    path === '/service-worker.js' ||
+    path === '/favicon.ico' ||
+    path === '/robots.txt' ||
+    path === '/sitemap.xml' ||
+    /\.(png|jpg|jpeg|svg|webp|ico|json|js|css)$/.test(path);
+
+  if (isPublicAsset) {
+    return supabaseResponse;
+  }
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -32,13 +52,8 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   // Protect routes based on authentication
-  const isAuthPage = request.nextUrl.pathname.startsWith('/login') || request.nextUrl.pathname.startsWith('/register')
-  if (
-    !user &&
-    !isAuthPage &&
-    !request.nextUrl.pathname.startsWith('/_next') &&
-    request.nextUrl.pathname !== '/'
-  ) {
+  const isAuthPage = path.startsWith('/login') || path.startsWith('/register')
+  if (!user && !isAuthPage && path !== '/') {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
@@ -52,7 +67,6 @@ export async function updateSession(request: NextRequest) {
 
   if (user) {
     const role = user.user_metadata?.role as string;
-    const path = request.nextUrl.pathname;
 
     // Rute /guru khusus untuk role admin
     if (path.startsWith('/guru') && role !== 'admin') {
