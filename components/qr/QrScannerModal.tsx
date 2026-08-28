@@ -8,12 +8,37 @@ interface QrScannerModalProps {
   onScanSuccess: (decodedText: string) => void;
   title?: string;
   helperText?: string;
+  continuous?: boolean;
+}
+
+// Suara Beep Sukses Presensi
+function playSuccessBeep() {
+  try {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (AudioCtx) {
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime); // 880Hz (A5)
+      osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.12);
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.15);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.15);
+    }
+  } catch {
+    // ignore audio block
+  }
 }
 
 export default function QrScannerModal({
   onScanSuccess,
   title = 'Pemindai QR',
   helperText = 'Arahkan kamera ke QR Code',
+  continuous = false,
 }: QrScannerModalProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cameras, setCameras] = useState<CameraDevice[]>([]);
@@ -23,6 +48,8 @@ export default function QrScannerModal({
 
   const html5QrCodeRef = useRef<Html5Qrcode | null>(null);
   const hasScannedRef = useRef<boolean>(false);
+  const lastScannedTextRef = useRef<string>('');
+  const lastScanTimeRef = useRef<number>(0);
   const containerId = 'qr-reader-container';
 
   // 1. Pilih kamera utama (bukan ultrawide / bukan front)
@@ -120,8 +147,26 @@ export default function QrScannerModal({
           cameraConfig,
           qrConfig,
           (decodedText) => {
+            const now = Date.now();
+            // Jika continuous: cegah scan barcode yang sama persis dalam waktu 2.5 detik
+            if (continuous) {
+              if (
+                decodedText === lastScannedTextRef.current &&
+                now - lastScanTimeRef.current < 2500
+              ) {
+                return;
+              }
+              lastScannedTextRef.current = decodedText;
+              lastScanTimeRef.current = now;
+              playSuccessBeep();
+              onScanSuccess(decodedText);
+              return;
+            }
+
+            // Jika single-scan mode: hentikan kamera setelah dapat 1 hasil
             if (!hasScannedRef.current) {
               hasScannedRef.current = true;
+              playSuccessBeep();
               if (html5QrCodeRef.current?.isScanning) {
                 html5QrCodeRef.current.stop().catch(console.error);
                 setIsScanning(false);
@@ -138,6 +183,7 @@ export default function QrScannerModal({
         setIsStarting(false);
       } catch (err: any) {
         setIsStarting(false);
+        setIsScanning(false);
         setIsScanning(false);
 
         // Coba fallback dengan facingMode environment generik
