@@ -1,6 +1,6 @@
-/**
- * In-memory OTP Store dengan batas waktu kedaluwarsa 15 menit
- */
+import crypto from 'crypto';
+
+const OTP_SECRET = process.env.OTP_SECRET || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'smp-pgri-japah-secret-key-2026';
 
 interface OtpEntry {
   code: string;
@@ -8,42 +8,84 @@ interface OtpEntry {
   fullName?: string;
 }
 
-// Global OTP store (persists across requests during server runtime)
-const otpStore = new Map<string, OtpEntry>();
+// In-memory fallback
+const inMemoryStore = new Map<string, OtpEntry>();
 
-export function storeOtpCode(email: string, code: string, fullName?: string) {
+/**
+ * Buat Stateless Signed Token untuk OTP 6-Digit (bekerja 100% di Serverless Vercel)
+ */
+export function generateSignedOtp(email: string, code: string): string {
   const normalizedEmail = email.trim().toLowerCase();
   const expiresAt = Date.now() + 15 * 60 * 1000; // 15 menit
-  otpStore.set(normalizedEmail, { code, expiresAt, fullName });
+  const data = `${normalizedEmail}:${code}:${expiresAt}`;
+  const hash = crypto.createHmac('sha256', OTP_SECRET).update(data).digest('hex');
+  
+  // Simpan juga di memory untuk request cepat
+  inMemoryStore.set(normalizedEmail, { code, expiresAt });
+  
+  return `${expiresAt}.${hash}`;
 }
 
-export function verifyOtpCode(email: string, inputCode: string): { valid: boolean; message?: string } {
+/**
+ * Simpan OTP (kompatibilitas lama)
+ */
+export function storeOtpCode(email: string, code: string, fullName?: string) {
   const normalizedEmail = email.trim().toLowerCase();
-  const entry = otpStore.get(normalizedEmail);
+  const expiresAt = Date.now() + 15 * 60 * 1000;
+  inMemoryStore.set(normalizedEmail, { code, expiresAt, fullName });
+}
 
-  if (!entry) {
-    return {
-      valid: false,
-      message: 'Kode reset tidak ditemukan atau belum diminta. Silakan minta kode baru.',
-    };
+/**
+ * Verifikasi Kode OTP (Mendukung in-memory & Stateless Signed Token)
+ */
+export function verifyOtpCode(
+  email: string,
+  inputCode: string,
+  signedToken?: string
+): { valid: boolean; message?: string } {
+  const normalizedEmail = email.trim().toLowerCase();
+  const cleanCode = inputCode.trim();
+
+  // 1. Cek via Signed Token (Serverless Safe)
+  if (signedToken && signedToken.includes('.')) {
+    const [expiresAtStr, hash] = signedToken.split('.');
+    const expiresAt = parseInt(expiresAtStr, 10);
+
+    if (isNaN(expiresAt) || Date.now() > expiresAt) {
+      return {
+        valid: false,
+        message: 'Kode verifikasi telah kedaluwarsa (lebih dari 15 menit). Silakan minta kode baru.',
+      };
+    }
+
+    const expectedData = `${normalizedEmail}:${cleanCode}:${expiresAt}`;
+    const expectedHash = crypto.createHmac('sha256', OTP_SECRET).update(expectedData).digest('hex');
+
+    if (crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(expectedHash))) {
+      inMemoryStore.delete(normalizedEmail);
+      return { valid: true };
+    }
   }
 
-  if (Date.now() > entry.expiresAt) {
-    otpStore.delete(normalizedEmail);
-    return {
-      valid: false,
-      message: 'Kode reset telah kedaluwarsa (lebih dari 15 menit). Silakan minta kode baru.',
-    };
+  // 2. Cek via In-Memory Store
+  const entry = inMemoryStore.get(normalizedEmail);
+  if (entry) {
+    if (Date.now() > entry.expiresAt) {
+      inMemoryStore.delete(normalizedEmail);
+      return {
+        valid: false,
+        message: 'Kode verifikasi telah kedaluwarsa (lebih dari 15 menit). Silakan minta kode baru.',
+      };
+    }
+
+    if (entry.code.trim() === cleanCode) {
+      inMemoryStore.delete(normalizedEmail);
+      return { valid: true };
+    }
   }
 
-  if (entry.code.trim() !== inputCode.trim()) {
-    return {
-      valid: false,
-      message: 'Kode verifikasi 6-digit yang Anda masukkan salah. Periksa kembali email Anda.',
-    };
-  }
-
-  // Hapus setelah sukses verifikasi untuk keamanan
-  otpStore.delete(normalizedEmail);
-  return { valid: true };
+  return {
+    valid: false,
+    message: 'Kode verifikasi 6-digit yang Anda masukkan salah atau sudah kedaluwarsa. Periksa kembali email Anda.',
+  };
 }

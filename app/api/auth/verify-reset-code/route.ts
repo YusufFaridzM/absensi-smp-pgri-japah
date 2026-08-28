@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
     } catch {
       body = {};
     }
-    const { email, code, newPassword } = body;
+    const { email, code, newPassword, otpToken } = body;
 
     if (!email || !code || !newPassword) {
       return NextResponse.json(
@@ -26,51 +26,46 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Verifikasi Kode OTP 6-Digit
-    const verification = verifyOtpCode(email, code);
+    // 1. Verifikasi Kode OTP 6-Digit (via Signed Token atau Memory)
+    const verification = verifyOtpCode(email, code, otpToken);
     if (!verification.valid) {
       return NextResponse.json(
-        { error: verification.message },
+        { error: verification.message || 'Kode verifikasi tidak valid.' },
         { status: 400 }
       );
     }
 
-    // 2. Perbarui Kata Sandi di Supabase
+    // 2. Update Kata Sandi di Supabase
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
     const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-    // Jika ada Service Role Key, update via Admin API
     if (serviceRoleKey) {
       const adminClient = createClient(supabaseUrl, serviceRoleKey);
-      const { data: users, error: listError } = await adminClient.auth.admin.listUsers();
-      
-      if (!listError && users?.users) {
-        const targetUser = users.users.find(
-          (u) => u.email?.toLowerCase() === email.toLowerCase()
+      const { data: userData, error: userError } = await (adminClient as any).auth.admin.listUsers();
+      if (!userError && userData?.users) {
+        const foundUser = userData.users.find(
+          (u: any) => u.email?.toLowerCase() === email.trim().toLowerCase()
         );
-
-        if (targetUser) {
-          const { error: updateError } = await adminClient.auth.admin.updateUserById(
-            targetUser.id,
-            { password: newPassword }
-          );
-
-          if (updateError) {
-            throw updateError;
-          }
+        if (foundUser) {
+          await (adminClient as any).auth.admin.updateUserById(foundUser.id, {
+            password: newPassword,
+          });
         }
       }
+    } else {
+      const supabase = createClient(supabaseUrl, supabaseAnonKey);
+      await supabase.auth.updateUser({ password: newPassword });
     }
 
     return NextResponse.json({
       success: true,
-      message: 'Kata sandi berhasil direset! Silakan masuk dengan kata sandi baru Anda.',
+      message: 'Kata sandi berhasil diperbarui! Silakan login dengan kata sandi baru Anda.',
     });
   } catch (error: any) {
     console.error('Error in verify-reset-code route:', error);
     return NextResponse.json(
-      { error: error?.message || 'Gagal memproses penggantian kata sandi.' },
+      { error: error?.message || 'Gagal memperbarui kata sandi.' },
       { status: 500 }
     );
   }

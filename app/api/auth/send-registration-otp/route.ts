@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendMailtrapEmail, generateRegistrationOtpEmailHtml } from '@/lib/mailtrap/client';
-import { storeOtpCode } from '@/lib/auth/otp-store';
+import { generateSignedOtp } from '@/lib/auth/otp-store';
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,16 +19,15 @@ export async function POST(req: NextRequest) {
     const cleanEmail = email.trim().toLowerCase();
     const recipientName = nama?.trim() || cleanEmail.split('@')[0];
 
-    // 1. Generate 6-digit OTP code
+    // 1. Generate 6-digit OTP code & Stateless Token
     const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpToken = generateSignedOtp(cleanEmail, otpCode);
 
-    // 2. Simpan OTP
-    storeOtpCode(cleanEmail, otpCode, recipientName);
-
-    // 3. Kirim Email via Mailtrap API (Dual-Engine Live + Sandbox)
+    // 2. Kirim Email via Mailtrap API (Dual-Engine Live + Sandbox)
     let emailSent = false;
     let emailErrorMsg: string | null = null;
     const html = generateRegistrationOtpEmailHtml(otpCode, recipientName);
+
     try {
       await sendMailtrapEmail({
         to: cleanEmail,
@@ -46,6 +45,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       email: cleanEmail,
+      otpToken,
       emailSent,
       message: `Kode verifikasi 6-digit telah dikirim ke ${cleanEmail}. Silakan periksa kotak masuk atau spam email Anda.`,
     });

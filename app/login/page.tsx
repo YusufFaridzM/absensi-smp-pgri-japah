@@ -46,6 +46,7 @@ export default function LoginPage() {
   const [isResetting, setIsResetting] = useState(false);
   const [resetSuccessMsg, setResetSuccessMsg] = useState<string | null>(null);
   const [resetErrorMsg, setResetErrorMsg] = useState<string | null>(null);
+  const [resetOtpToken, setResetOtpToken] = useState<string>('');
 
   // Ambil username tersimpan jika "Ingat Saya" aktif sebelumnya
   useEffect(() => {
@@ -129,6 +130,10 @@ export default function LoginPage() {
         data = {};
       }
 
+      if (data.otpToken) {
+        setResetOtpToken(data.otpToken);
+      }
+
       if (!res.ok) {
         throw new Error(data.error || 'Gagal mengirim kode reset kata sandi.');
       }
@@ -179,6 +184,7 @@ export default function LoginPage() {
           email: targetEmail,
           code: resetCode.trim(),
           newPassword: newPassword,
+          otpToken: resetOtpToken,
         }),
       });
 

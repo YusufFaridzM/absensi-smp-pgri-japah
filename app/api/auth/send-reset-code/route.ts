@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendMailtrapEmail, generateResetCodeEmailHtml } from '@/lib/mailtrap/client';
-import { storeOtpCode } from '@/lib/auth/otp-store';
+import { generateSignedOtp } from '@/lib/auth/otp-store';
 import { createClient } from '@supabase/supabase-js';
 
 export async function POST(req: NextRequest) {
@@ -28,31 +28,32 @@ export async function POST(req: NextRequest) {
       targetEmail = `${targetEmail}@gmail.com`;
     }
 
-    // 1. Generate 6-Digit Random OTP Code
+    // 1. Generate 6-digit random code & stateless token
     const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpToken = generateSignedOtp(targetEmail, resetCode);
 
-    // 2. Simpan OTP ke memory store
-    storeOtpCode(targetEmail, resetCode, input);
+    // 2. Kirim Email via Mailtrap API (Dual-Engine Live + Sandbox)
+    const recipientName = input.split('@')[0];
+    const html = generateResetCodeEmailHtml(resetCode, recipientName);
 
-    // 3. Kirim Email via Mailtrap
-    const emailHtml = generateResetCodeEmailHtml(resetCode, input);
-    
     await sendMailtrapEmail({
       to: targetEmail,
+      toName: recipientName,
       subject: `[SMP PGRI JAPAH] ${resetCode} adalah Kode Reset Kata Sandi Anda`,
-      text: `Kode reset kata sandi Anda adalah ${resetCode}. Berlaku selama 15 menit.`,
-      html: emailHtml,
+      text: `Kode verifikasi reset kata sandi Anda adalah: ${resetCode}. Berlaku selama 15 menit.`,
+      html,
     });
 
     return NextResponse.json({
       success: true,
       email: targetEmail,
-      message: `Kode reset 6-digit telah dikirim ke ${targetEmail}. Silakan periksa kotak masuk atau spam email Anda.`,
+      otpToken,
+      message: `Kode reset 6-digit telah dikirim ke ${targetEmail}. Silakan periksa email Anda.`,
     });
   } catch (error: any) {
     console.error('Error in send-reset-code route:', error);
     return NextResponse.json(
-      { error: error?.message || 'Gagal mengirim kode reset kata sandi.' },
+      { error: error?.message || 'Gagal mengirim email reset kata sandi.' },
       { status: 500 }
     );
   }

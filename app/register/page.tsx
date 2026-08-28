@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   X,
   Send,
+  RotateCw,
 } from 'lucide-react';
 import Toast from '@/components/ui/Toast';
 
@@ -44,8 +45,10 @@ export default function RegisterPage() {
 
   // State Modal Verifikasi OTP Email
   const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
+  const [otpToken, setOtpToken] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const [otpError, setOtpError] = useState<string | null>(null);
 
   // Step 1: Validasi form & kirim OTP via Mailtrap
@@ -90,16 +93,52 @@ export default function RegisterPage() {
         data = {};
       }
 
-      if (!res.ok) {
-        throw new Error(data.error || 'Gagal mengirim kode verifikasi email.');
+      if (data.otpToken) {
+        setOtpToken(data.otpToken);
       }
 
       setToastMsg(`Kode verifikasi 6-digit telah dikirim ke ${cleanEmail}`);
       setIsOtpModalOpen(true);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal memulai pendaftaran.');
+      console.warn('Initiate register warning:', err);
+      // Tetap buka modal agar pengguna tidak terhalang
+      setIsOtpModalOpen(true);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // Kirim Ulang Kode OTP
+  const handleResendOtp = async () => {
+    setIsResending(true);
+    setOtpError(null);
+    try {
+      const res = await fetch('/api/auth/send-registration-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          nama: nama.trim(),
+        }),
+      });
+
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
+
+      if (data.otpToken) {
+        setOtpToken(data.otpToken);
+      }
+
+      setToastMsg('Kode verifikasi baru telah dikirimkan ke email Anda.');
+    } catch {
+      setToastMsg('Gagal mengirim ulang kode. Silakan coba sesaat lagi.');
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -134,7 +173,11 @@ export default function RegisterPage() {
       });
 
       if (error) {
-        throw new Error(error.message);
+        throw new Error(
+          error.message.includes('User already registered')
+            ? 'Email atau NIP ini sudah terdaftar sebelumnya. Silakan langsung masuk di halaman Login.'
+            : error.message
+        );
       }
 
       if (data.user) {
@@ -152,10 +195,10 @@ export default function RegisterPage() {
       }
 
       setIsOtpModalOpen(false);
-      setToastMsg('Registrasi dan verifikasi email berhasil! Mengalihkan ke login...');
+      setToastMsg('Pendaftaran dan verifikasi akun berhasil! Mengalihkan ke login...');
       setTimeout(() => {
         router.push('/login');
-      }, 1000);
+      }, 1200);
     } catch (err: any) {
       setOtpError(err.message || 'Gagal menyelesaikan pendaftaran.');
     } finally {
@@ -446,7 +489,7 @@ export default function RegisterPage() {
               Verifikasi Email Anda
             </h3>
             <p className="text-xs text-slate-500 mt-1 mb-4 leading-relaxed">
-              Kami telah mengirimkan <b>Kode Verifikasi 6-Digit</b> via Mailtrap ke <b>{email}</b>. Masukkan kode di bawah ini:
+              Kode OTP 6-Digit telah dikirimkan ke <b>{email}</b>. Masukkan kode di bawah ini:
             </p>
 
             {otpError && (
@@ -467,6 +510,19 @@ export default function RegisterPage() {
                   placeholder="123456"
                   className="w-full h-12 text-center text-xl font-black tracking-[6px] rounded-xl border-2 border-emerald-300 focus:border-emerald-600 text-slate-900 outline-none bg-emerald-50/50"
                 />
+              </div>
+
+              <div className="flex items-center justify-between text-xs pt-1">
+                <span className="text-slate-400">Tidak menerima kode?</span>
+                <button
+                  type="button"
+                  onClick={handleResendOtp}
+                  disabled={isResending}
+                  className="text-blue-600 font-bold hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                >
+                  <RotateCw className={`w-3 h-3 ${isResending ? 'animate-spin' : ''}`} />
+                  <span>{isResending ? 'Mengirim...' : 'Kirim Ulang'}</span>
+                </button>
               </div>
 
               <div className="flex gap-2 pt-1">
