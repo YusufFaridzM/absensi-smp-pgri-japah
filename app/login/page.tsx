@@ -76,21 +76,50 @@ export default function LoginPage() {
         localStorage.removeItem('saved_login_username');
       }
 
-      // Jika user memasukkan NIP tanpa domain, tambahkan domain default
-      let email = username.trim();
-      if (!email.includes('@')) {
-        email = `${email}@gmail.com`;
+      const input = username.trim();
+      let targetEmail = input;
+
+      // Jika input bukan email, cari email akun atau gunakan format default
+      if (!targetEmail.includes('@')) {
+        try {
+          const res = await fetch('/api/auth/resolve-identifier', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier: input }),
+          });
+          const rawText = await res.text();
+          const resolveData = rawText ? JSON.parse(rawText) : {};
+          if (resolveData?.email) {
+            targetEmail = resolveData.email;
+          } else {
+            targetEmail = `${input.toLowerCase()}@gmail.com`;
+          }
+        } catch {
+          targetEmail = `${input.toLowerCase()}@gmail.com`;
+        }
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
+      let { data, error } = await supabase.auth.signInWithPassword({
+        email: targetEmail,
         password,
       });
+
+      // Jika gagal dan targetEmail berbeda dari input@gmail.com, coba fallback
+      if (error && !input.includes('@') && targetEmail !== `${input.toLowerCase()}@gmail.com`) {
+        const fallbackRes = await supabase.auth.signInWithPassword({
+          email: `${input.toLowerCase()}@gmail.com`,
+          password,
+        });
+        if (!fallbackRes.error) {
+          data = fallbackRes.data;
+          error = null;
+        }
+      }
 
       if (error) {
         throw new Error(
           error.message === 'Invalid login credentials'
-            ? 'NIP / Username atau kata sandi salah. Silakan periksa kembali.'
+            ? 'NIP / Username / Email atau kata sandi salah. Silakan periksa kembali.'
             : error.message
         );
       }
