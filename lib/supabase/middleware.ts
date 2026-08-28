@@ -54,17 +54,27 @@ export async function updateSession(request: NextRequest) {
     const role = user.user_metadata?.role as string;
     const path = request.nextUrl.pathname;
 
-    // Guru tidak memiliki akses ke Data Murid dan Cetak QR
+    // Guru tidak memiliki akses ke Data Murid, Cetak QR, dan QR Guru
     if (role === 'guru') {
-      if (path.startsWith('/siswa') || path.startsWith('/cetak-qr')) {
+      if (path.startsWith('/siswa') || path.startsWith('/cetak-qr') || path.startsWith('/qr-guru')) {
         return NextResponse.redirect(new URL('/dashboard', request.url));
       }
     }
 
-    // Kepala Sekolah tidak bisa cetak QR
+    // Wali kelas tidak memiliki akses ke QR Guru
+    if (role === 'wali_kelas') {
+      if (path.startsWith('/qr-guru')) {
+        return NextResponse.redirect(new URL('/dashboard', request.url));
+      }
+    }
+
+    // Kepala Sekolah tidak bisa cetak QR dan diarahkan ke qr-guru jika buka scan-guru
     if (role === 'kepala_sekolah') {
       if (path.startsWith('/cetak-qr')) {
         return NextResponse.redirect(new URL('/dashboard', request.url));
+      }
+      if (path.startsWith('/scan-guru')) {
+        return NextResponse.redirect(new URL('/qr-guru', request.url));
       }
     }
   }

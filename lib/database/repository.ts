@@ -137,6 +137,116 @@ export const dbRepository = {
     };
   },
 
+  // TEACHER ATTENDANCE METHODS
+  validateTeacherQrToken(token: string): { valid: boolean; message?: string } {
+    if (!token.startsWith('PRESENSI_GURU_SMP_PGRI_JAPAH_')) {
+      return { valid: false, message: 'QR Code bukan token resmi presensi guru.' };
+    }
+
+    const parts = token.split('_');
+    const timestamp = parseInt(parts[5], 10);
+    if (!timestamp || isNaN(timestamp)) {
+      return { valid: false, message: 'Format token QR guru tidak valid.' };
+    }
+
+    // Token berlaku maksimal 3 menit untuk mencegah screenshot basi
+    const now = Date.now();
+    const maxAgeMs = 3 * 60 * 1000;
+    if (now - timestamp > maxAgeMs) {
+      return { valid: false, message: 'Token QR guru telah kedaluwarsa. Silakan scan QR terbaru di layar.' };
+    }
+
+    return { valid: true };
+  },
+
+  async getTeacherTodayAttendance(userId: string): Promise<{ recorded: boolean; time?: string; status?: string } | null> {
+    const supabase = createClient();
+    const dateStr = getTodayDateString();
+
+    try {
+      const { data, error } = await supabase
+        .from('teacher_attendance')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('date', dateStr)
+        .single();
+
+      if (!error && data) {
+        return {
+          recorded: true,
+          time: data.time,
+          status: data.status,
+        };
+      }
+    } catch (e) {
+      // Fallback
+    }
+
+    // Check localStorage fallback in browser
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem(`teacher_att_${userId}_${dateStr}`);
+      if (stored) {
+        try {
+          return JSON.parse(stored);
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    return null;
+  },
+
+  async recordTeacherAttendance(user: User, status: 'HADIR' | 'IZIN' | 'SAKIT' = 'HADIR', keterangan?: string) {
+    const supabase = createClient();
+    const dateStr = getTodayDateString();
+    const timeStr = getCurrentTimeString();
+
+    // Simpan ke tabel teacher_attendance jika ada di Supabase
+    try {
+      const { data, error } = await supabase.from('teacher_attendance').upsert({
+        user_id: user.id,
+        date: dateStr,
+        time: timeStr,
+        status: status,
+        notes: keterangan || null
+      }, {
+        onConflict: 'user_id, date'
+      }).select().single();
+
+      if (!error && data) {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(`teacher_att_${user.id}_${dateStr}`, JSON.stringify({
+            recorded: true,
+            time: timeStr,
+            status: status
+          }));
+        }
+        return data;
+      }
+    } catch (e) {
+      console.warn('Teacher attendance table fallback:', e);
+    }
+
+    // Local fallback
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(`teacher_att_${user.id}_${dateStr}`, JSON.stringify({
+        recorded: true,
+        time: timeStr,
+        status: status
+      }));
+    }
+
+    return {
+      id: `teacher-${user.id}-${dateStr}`,
+      userId: user.id,
+      nama: user.nama,
+      date: dateStr,
+      time: timeStr,
+      status,
+    };
+  },
+
   async getAttendanceRecords(filter?: {
     tanggal?: string;
     kelas?: string;

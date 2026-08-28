@@ -18,6 +18,7 @@ import {
   Printer,
   ChevronRight,
   TrendingUp,
+  UserCheck,
 } from 'lucide-react';
 import { formatTanggalIndo, getTodayDateString } from '@/lib/utils/helper';
 
@@ -27,6 +28,11 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState<AttendanceSummary | null>(null);
   const [recentRecords, setRecentRecords] = useState<AttendanceRecord[]>([]);
   const [selectedKelas, setSelectedKelas] = useState<string>('ALL');
+  const [teacherAttendance, setTeacherAttendance] = useState<{
+    recorded: boolean;
+    time?: string;
+    status?: string;
+  } | null>(null);
 
   useEffect(() => {
     async function loadSession() {
@@ -36,6 +42,11 @@ export default function DashboardPage() {
         return;
       }
       setUser(session);
+
+      if (session.role !== 'kepala_sekolah') {
+        const tAtt = await dbRepository.getTeacherTodayAttendance(session.id);
+        setTeacherAttendance(tAtt);
+      }
 
       if (session.role === 'wali_kelas' && session.kelasWali) {
         setSelectedKelas(session.kelasWali);
@@ -153,18 +164,86 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Teacher Attendance Quick Banner (for Guru, Wali Kelas, Admin) */}
+      {user.role !== 'kepala_sekolah' && (
+        <div className="mb-5 bg-white rounded-3xl p-4 border border-indigo-100 shadow-sm flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className={`w-11 h-11 rounded-2xl flex items-center justify-center font-bold ${
+              teacherAttendance?.recorded
+                ? 'bg-emerald-50 text-emerald-600'
+                : 'bg-indigo-50 text-indigo-600 animate-pulse'
+            }`}>
+              <UserCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                Presensi Mandiri Anda
+              </span>
+              <h4 className="text-xs font-black text-slate-800">
+                {teacherAttendance?.recorded ? (
+                  <span className="text-emerald-700 font-bold">
+                    Sudah Hadir • {teacherAttendance.time} WIB
+                  </span>
+                ) : (
+                  <span className="text-amber-600 font-bold">
+                    Belum Presensi Hari Ini
+                  </span>
+                )}
+              </h4>
+            </div>
+          </div>
+          <Link
+            href="/scan-guru"
+            className={`py-2 px-3.5 rounded-xl text-xs font-extrabold transition shadow-sm flex items-center gap-1 ${
+              teacherAttendance?.recorded
+                ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/20'
+            }`}
+          >
+            {teacherAttendance?.recorded ? 'Lihat' : 'Absen Sekarang'}
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
+
       {/* Action Shortcut Buttons */}
       <div className="grid grid-cols-3 gap-3 mb-6">
-        <Link
-          href="/scan"
-          className="bg-white hover:bg-blue-50/50 p-4 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col items-center text-center transition group"
-        >
-          <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center mb-2 shadow-md shadow-blue-500/20 group-hover:scale-110 transition">
-            <QrCode className="w-6 h-6" />
-          </div>
-          <span className="text-xs font-bold text-slate-800">Scan QR</span>
-          <span className="text-[10px] text-slate-400">Presensi Siswa</span>
-        </Link>
+        {user.role === 'kepala_sekolah' ? (
+          <Link
+            href="/qr-guru"
+            className="bg-white hover:bg-indigo-50/50 p-4 rounded-3xl border border-indigo-200/80 shadow-sm flex flex-col items-center text-center transition group col-span-1"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mb-2 shadow-md shadow-indigo-500/20 group-hover:scale-110 transition">
+              <QrCode className="w-6 h-6" />
+            </div>
+            <span className="text-xs font-bold text-slate-800">QR Guru</span>
+            <span className="text-[10px] text-indigo-600 font-semibold">Pusat Absen</span>
+          </Link>
+        ) : (
+          <Link
+            href="/scan-guru"
+            className="bg-white hover:bg-indigo-50/50 p-4 rounded-3xl border border-indigo-200/80 shadow-sm flex flex-col items-center text-center transition group"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mb-2 shadow-md shadow-indigo-500/20 group-hover:scale-110 transition">
+              <UserCheck className="w-6 h-6" />
+            </div>
+            <span className="text-xs font-bold text-slate-800">Absen Guru</span>
+            <span className="text-[10px] text-indigo-600 font-semibold">Scan QR KS</span>
+          </Link>
+        )}
+
+        {user.role !== 'kepala_sekolah' && (
+          <Link
+            href="/scan"
+            className="bg-white hover:bg-blue-50/50 p-4 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col items-center text-center transition group"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center mb-2 shadow-md shadow-blue-500/20 group-hover:scale-110 transition">
+              <QrCode className="w-6 h-6" />
+            </div>
+            <span className="text-xs font-bold text-slate-800">Scan Siswa</span>
+            <span className="text-[10px] text-slate-400">Presensi Murid</span>
+          </Link>
+        )}
 
         {showSiswaMenu && (
           <Link
@@ -189,6 +268,19 @@ export default function DashboardPage() {
             </div>
             <span className="text-xs font-bold text-slate-800">Cetak QR</span>
             <span className="text-[10px] text-slate-400">Format A4</span>
+          </Link>
+        )}
+
+        {user.role === 'admin' && (
+          <Link
+            href="/qr-guru"
+            className="bg-white hover:bg-indigo-50/50 p-4 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col items-center text-center transition group"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mb-2 shadow-md shadow-indigo-500/20 group-hover:scale-110 transition">
+              <QrCode className="w-6 h-6" />
+            </div>
+            <span className="text-xs font-bold text-slate-800">QR Guru</span>
+            <span className="text-[10px] text-slate-400">Pusat KS</span>
           </Link>
         )}
       </div>

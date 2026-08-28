@@ -35,6 +35,29 @@ export default function ScanPage() {
   const handleScanSuccess = async (qrText: string) => {
     try {
       const cleanQr = qrText.trim();
+
+      // Cek apakah yang di-scan adalah QR Token Presensi Guru
+      if (cleanQr.startsWith('PRESENSI_GURU_')) {
+        const validation = dbRepository.validateTeacherQrToken(cleanQr);
+        if (!validation.valid) {
+          setToastMsg({
+            message: validation.message || 'Token QR guru tidak valid atau kedaluwarsa.',
+            type: 'error',
+          });
+          return;
+        }
+
+        if (user) {
+          await dbRepository.recordTeacherAttendance(user, 'HADIR');
+          setToastMsg({
+            message: `🎉 Presensi Guru Berhasil! Kehadiran ${user.nama} telah tercatat hari ini.`,
+            type: 'success',
+          });
+        }
+        return;
+      }
+
+      // Jika bukan QR Guru, proses sebagai QR Siswa
       const siswa = await dbRepository.findSiswaByQr(cleanQr);
 
       if (!siswa) {
@@ -50,7 +73,7 @@ export default function ScanPage() {
       setKeterangan('');
     } catch (err: any) {
       setToastMsg({
-        message: 'Gagal memproses QR Code. Silakan coba lagi.',
+        message: err?.message || 'Gagal memproses QR Code. Silakan coba lagi.',
         type: 'error',
       });
     }
@@ -105,12 +128,18 @@ export default function ScanPage() {
         >
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <div>
+        <div className="flex-1">
           <h1 className="text-lg font-black text-slate-900 leading-tight">
-            Pemindai Presensi QR
+            Presensi Siswa
           </h1>
-          <p className="text-xs text-slate-500">Scan Kartu Pelajar Siswa</p>
+          <p className="text-xs text-slate-500">Scan Kartu Pelajar Murid</p>
         </div>
+        <Link
+          href="/scan-guru"
+          className="px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 text-[11px] font-bold hover:bg-indigo-100 transition"
+        >
+          Absen Guru ➔
+        </Link>
       </div>
 
       {!scannedSiswa ? (

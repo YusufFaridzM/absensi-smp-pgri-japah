@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, QrCode, Users, FileSpreadsheet, UserCircle } from 'lucide-react';
+import { LayoutDashboard, QrCode, Users, FileSpreadsheet, UserCircle, UserCheck } from 'lucide-react';
 import { getAuthSession } from '@/lib/auth/session';
 import { UserRole } from '@/types';
 
@@ -26,15 +26,50 @@ export default function BottomNav() {
     return null;
   }
 
-  const showSiswaMenu = role === 'admin' || role === 'wali_kelas' || role === 'kepala_sekolah';
+  const getNavItems = () => {
+    if (role === 'kepala_sekolah') {
+      return [
+        { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+        { label: 'QR Guru', href: '/qr-guru', icon: QrCode },
+        { label: 'Data Murid', href: '/siswa', icon: Users },
+        { label: 'Rekap', href: '/rekap', icon: FileSpreadsheet },
+        { label: 'Profil', href: '/profile', icon: UserCircle },
+      ];
+    }
 
-  const navItems = [
-    { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { label: 'Scan QR', href: '/scan', icon: QrCode },
-    ...(showSiswaMenu ? [{ label: 'Data Murid', href: '/siswa', icon: Users }] : []),
-    { label: role === 'guru' ? 'Riwayat' : (role === 'kepala_sekolah' ? 'Monitoring' : 'Rekap'), href: '/rekap', icon: FileSpreadsheet },
-    { label: 'Profil', href: '/profile', icon: UserCircle },
-  ];
+    if (role === 'guru') {
+      return [
+        { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+        { label: 'Absen Guru', href: '/scan-guru', icon: UserCheck },
+        { label: 'Scan Siswa', href: '/scan', icon: QrCode },
+        { label: 'Riwayat', href: '/rekap', icon: FileSpreadsheet },
+        { label: 'Profil', href: '/profile', icon: UserCircle },
+      ];
+    }
+
+    if (role === 'wali_kelas') {
+      return [
+        { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+        { label: 'Absen Guru', href: '/scan-guru', icon: UserCheck },
+        { label: 'Scan Siswa', href: '/scan', icon: QrCode },
+        { label: 'Data Murid', href: '/siswa', icon: Users },
+        { label: 'Rekap', href: '/rekap', icon: FileSpreadsheet },
+        { label: 'Profil', href: '/profile', icon: UserCircle },
+      ];
+    }
+
+    // Role admin / default
+    return [
+      { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+      { label: 'Absen Guru', href: '/scan-guru', icon: UserCheck },
+      { label: 'Scan Siswa', href: '/scan', icon: QrCode },
+      { label: 'Data Murid', href: '/siswa', icon: Users },
+      { label: 'QR Guru', href: '/qr-guru', icon: QrCode },
+      { label: 'Profil', href: '/profile', icon: UserCircle },
+    ];
+  };
+
+  const navItems = getNavItems();
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg pb-[env(safe-area-inset-bottom)] no-print">
