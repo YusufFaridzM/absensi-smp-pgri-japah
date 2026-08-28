@@ -45,3 +45,24 @@ export interface AttendanceSummary {
   totalAlpa: number;
   persentaseKehadiran: number;
 }
+
+export interface TeacherAttendanceRecord {
+  id: string;
+  userId: string;
+  nama: string;
+  username: string;
+  role: string;
+  mapel?: string;
+  tanggal: string; // YYYY-MM-DD
+  waktu: string;   // HH:mm:ss
+  status: AttendanceStatus;
+  keterangan?: string;
+}
+
+export interface TeacherAttendanceSummary {
+  totalGuru: number;
+  totalHadir: number;
+  totalIzin: number;
+  totalSakit: number;
+  persentaseKehadiran: number;
+}

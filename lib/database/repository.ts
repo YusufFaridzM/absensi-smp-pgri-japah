@@ -1,4 +1,11 @@
-import { Siswa, AttendanceRecord, User, AttendanceSummary } from '@/types';
+import {
+  Siswa,
+  AttendanceRecord,
+  User,
+  AttendanceSummary,
+  TeacherAttendanceRecord,
+  TeacherAttendanceSummary,
+} from '@/types';
 import { getTodayDateString, getCurrentTimeString } from '../utils/helper';
 import { createClient } from '../supabase/client';
 
@@ -230,11 +237,26 @@ export const dbRepository = {
 
     // Local fallback
     if (typeof window !== 'undefined') {
-      localStorage.setItem(`teacher_att_${user.id}_${dateStr}`, JSON.stringify({
-        recorded: true,
-        time: timeStr,
-        status: status
-      }));
+      const record = {
+        id: `teacher-${user.id}-${dateStr}`,
+        userId: user.id,
+        nama: user.nama,
+        username: user.username,
+        role: user.role,
+        mapel: user.mapel,
+        tanggal: dateStr,
+        waktu: timeStr,
+        status: status,
+        keterangan: keterangan || '',
+      };
+      localStorage.setItem(`teacher_att_${user.id}_${dateStr}`, JSON.stringify(record));
+      
+      // Simpan juga ke index list rekap lokal
+      const listKey = `all_teacher_records_${dateStr}`;
+      const existingList = JSON.parse(localStorage.getItem(listKey) || '[]');
+      const filtered = existingList.filter((item: any) => item.userId !== user.id);
+      filtered.push(record);
+      localStorage.setItem(listKey, JSON.stringify(filtered));
     }
 
     return {
@@ -244,6 +266,110 @@ export const dbRepository = {
       date: dateStr,
       time: timeStr,
       status,
+    };
+  },
+
+  async getAllTeacherAttendance(filter?: {
+    tanggal?: string;
+    status?: string;
+    search?: string;
+  }): Promise<TeacherAttendanceRecord[]> {
+    const supabase = createClient();
+    const dateStr = filter?.tanggal || getTodayDateString();
+
+    let records: TeacherAttendanceRecord[] = [];
+
+    // 1. Coba ambil dari Supabase
+    try {
+      let query = supabase
+        .from('teacher_attendance')
+        .select(`
+          id,
+          user_id,
+          date,
+          time,
+          status,
+          notes,
+          profiles!inner(id, full_name, username, role, subject)
+        `)
+        .eq('date', dateStr)
+        .order('time', { ascending: false });
+
+      if (filter?.status && filter.status !== 'ALL') {
+        query = query.eq('status', filter.status);
+      }
+
+      const { data, error } = await query;
+      if (!error && data && data.length > 0) {
+        records = data.map((row: any) => ({
+          id: row.id,
+          userId: row.user_id,
+          nama: row.profiles?.full_name || 'Guru',
+          username: row.profiles?.username || '-',
+          role: row.profiles?.role || 'guru',
+          mapel: row.profiles?.subject || '-',
+          tanggal: row.date,
+          waktu: row.time,
+          status: row.status,
+          keterangan: row.notes,
+        }));
+      }
+    } catch (e) {
+      console.warn('Error querying teacher attendance:', e);
+    }
+
+    // 2. Gabungkan dengan data lokal jika belum ada di Supabase
+    if (typeof window !== 'undefined') {
+      const listKey = `all_teacher_records_${dateStr}`;
+      const localList: TeacherAttendanceRecord[] = JSON.parse(localStorage.getItem(listKey) || '[]');
+      localList.forEach((localItem) => {
+        if (!records.some((r) => r.userId === localItem.userId)) {
+          records.push(localItem);
+        }
+      });
+    }
+
+    // 3. Filter berdasarkan Status & Pencarian
+    if (filter?.status && filter.status !== 'ALL') {
+      records = records.filter((r) => r.status === filter.status);
+    }
+
+    if (filter?.search) {
+      const q = filter.search.toLowerCase();
+      records = records.filter(
+        (r) =>
+          r.nama.toLowerCase().includes(q) ||
+          r.username.toLowerCase().includes(q) ||
+          (r.mapel && r.mapel.toLowerCase().includes(q))
+      );
+    }
+
+    return records;
+  },
+
+  async getTeacherSummary(tanggal?: string): Promise<TeacherAttendanceSummary> {
+    const targetDate = tanggal || getTodayDateString();
+    const records = await this.getAllTeacherAttendance({ tanggal: targetDate });
+
+    let totalHadir = 0;
+    let totalIzin = 0;
+    let totalSakit = 0;
+
+    records.forEach((r) => {
+      if (r.status === 'HADIR') totalHadir++;
+      else if (r.status === 'IZIN') totalIzin++;
+      else if (r.status === 'SAKIT') totalSakit++;
+    });
+
+    const totalGuru = records.length;
+    const persentaseKehadiran = totalGuru > 0 ? Math.round((totalHadir / totalGuru) * 100) : 0;
+
+    return {
+      totalGuru,
+      totalHadir,
+      totalIzin,
+      totalSakit,
+      persentaseKehadiran,
     };
   },
 
