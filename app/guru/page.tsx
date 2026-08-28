@@ -315,7 +315,14 @@ export default function KelolaGuruPage() {
     }
   };
 
-  if (!currentUser) return null;
+  if (!currentUser) {
+    return (
+      <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center animate-fade-in">
+        <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mb-3" />
+        <p className="text-xs font-bold text-slate-600">Memuat Data Pengguna...</p>
+      </div>
+    );
+  }
 
   // Hitung statistik pengguna
   const totalGuru = usersList.filter((u) => u.role === 'guru').length;

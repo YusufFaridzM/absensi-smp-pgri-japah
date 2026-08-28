@@ -162,7 +162,14 @@ export default function RekapPage() {
     document.body.removeChild(link);
   };
 
-  if (!user) return null;
+  if (!user) {
+    return (
+      <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center animate-fade-in">
+        <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mb-3" />
+        <p className="text-xs font-bold text-slate-600">Memuat Rekap Presensi...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="py-4 px-4 max-w-md md:max-w-2xl mx-auto animate-fade-in pb-24">

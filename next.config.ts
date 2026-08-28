@@ -6,8 +6,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   outputFileTracingRoot: path.join(__dirname),
   allowedDevOrigins: [
-    'localhost:3000',
-    '127.0.0.1:3000',
+    'localhost:*',
+    '127.0.0.1:*',
+    '192.168.0.116:*',
     '192.168.0.116',
     '192.168.0.*',
     '192.168.1.*',

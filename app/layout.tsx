@@ -9,6 +9,7 @@ const urbanist = Urbanist({
   weight: ['400', '500', '600', '700', '800'],
   variable: '--font-urbanist',
   display: 'swap',
+  fallback: ['system-ui', 'sans-serif'],
 });
 
 export const metadata: Metadata = {

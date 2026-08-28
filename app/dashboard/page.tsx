@@ -117,7 +117,16 @@ export default function DashboardPage() {
   };
 
   if (!user) {
-    return null;
+    return (
+      <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center animate-fade-in">
+        <div className="w-14 h-14 rounded-3xl bg-blue-600 text-white font-black text-2xl flex items-center justify-center shadow-xl shadow-blue-500/20 animate-bounce mb-4">
+          P
+        </div>
+        <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mb-3" />
+        <h3 className="text-sm font-extrabold text-slate-800">Memuat Dashboard...</h3>
+        <p className="text-xs text-slate-400 mt-1">Sistem Absensi SMP PGRI Japah</p>
+      </div>
+    );
   }
 
   const todayStr = formatTanggalIndo(getTodayDateString());

@@ -122,7 +122,14 @@ export default function SiswaPage() {
     }
   };
 
-  if (!user) return null;
+  if (!user) {
+    return (
+      <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center animate-fade-in">
+        <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mb-3" />
+        <p className="text-xs font-bold text-slate-600">Memuat Data Murid...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="py-4 px-4 max-w-md md:max-w-2xl mx-auto animate-fade-in">
@@ -172,13 +179,13 @@ export default function SiswaPage() {
             <span className="hidden sm:inline">Tambah</span>
           </button>
 
-          {user.role !== 'admin' && (
+          {user.role === 'admin' && (
             <Link
               href="/cetak-qr"
               className="min-h-[44px] px-3.5 bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-xs rounded-2xl flex items-center gap-1.5 shadow-sm transition"
             >
               <Printer className="w-4 h-4" />
-              <span className="hidden sm:inline">Cetak Semua</span>
+              <span className="hidden sm:inline">Cetak Kartu QR</span>
             </Link>
           )}
         </div>

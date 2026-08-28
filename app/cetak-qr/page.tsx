@@ -20,9 +20,13 @@ export default function CetakQrPage() {
         return;
       }
 
-      const defaultKelas = session.role === 'wali_kelas' && session.kelasWali ? session.kelasWali : 'ALL';
-      setKelas(defaultKelas);
-      loadSiswa(defaultKelas);
+      if (session.role !== 'admin') {
+        router.replace('/dashboard');
+        return;
+      }
+
+      setKelas('ALL');
+      loadSiswa('ALL');
     }
     loadSession();
   }, [router]);
