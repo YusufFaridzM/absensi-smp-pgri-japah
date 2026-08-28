@@ -5,7 +5,17 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { UserRole } from '@/types';
-import { UserPlus, Lock, User as UserIcon, BookOpen, AlertCircle, ArrowLeft } from 'lucide-react';
+import {
+  UserPlus,
+  Lock,
+  User as UserIcon,
+  BookOpen,
+  AlertCircle,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Phone,
+} from 'lucide-react';
 import Toast from '@/components/ui/Toast';
 
 export default function RegisterPage() {
@@ -18,6 +28,9 @@ export default function RegisterPage() {
   const [kelasWali, setKelasWali] = useState('7');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -32,11 +45,16 @@ export default function RegisterPage() {
       return;
     }
 
+    if (password.length < 6) {
+      setErrorMsg('Kata sandi minimal 6 karakter.');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
       const supabase = createClient();
-      
+
       let email = username.trim();
       if (!email.includes('@')) {
         email = `${email}@gmail.com`;
@@ -50,8 +68,10 @@ export default function RegisterPage() {
             username: username.trim(),
             full_name: nama.trim(),
             role: role as UserRole,
-          }
-        }
+            subject: mapel.trim() || undefined,
+            phone: noHp.trim() || undefined,
+          },
+        },
       });
 
       if (error) {
@@ -59,11 +79,17 @@ export default function RegisterPage() {
       }
 
       if (data.user) {
-        // Update tambahan profile (seperti kelasWali)
-        if (role === 'wali_kelas') {
-          await supabase.from('profiles').update({
-            homeroom_class: kelasWali
-          }).eq('id', data.user.id);
+        // Update tambahan profile jika ada
+        const updateData: any = {};
+        if (role === 'wali_kelas') updateData.homeroom_class = kelasWali;
+        if (mapel) updateData.subject = mapel.trim();
+        if (noHp) updateData.phone = noHp.trim();
+
+        if (Object.keys(updateData).length > 0) {
+          await supabase
+            .from('profiles')
+            .update(updateData)
+            .eq('id', data.user.id);
         }
       }
 
@@ -79,7 +105,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="py-6 px-4 max-w-md mx-auto animate-fade-in">
+    <div className="py-6 px-4 max-w-md mx-auto animate-fade-in pb-16">
       <Toast
         show={!!toastMsg}
         type="success"
@@ -90,7 +116,7 @@ export default function RegisterPage() {
       <div className="flex items-center gap-3 mb-6">
         <Link
           href="/login"
-          className="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center hover:bg-slate-50 transition"
+          className="w-10 h-10 rounded-2xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center hover:bg-slate-50 transition shadow-sm"
         >
           <ArrowLeft className="w-5 h-5" />
         </Link>
@@ -112,11 +138,17 @@ export default function RegisterPage() {
 
         <form onSubmit={handleRegister} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label
+              htmlFor="reg-username"
+              className="block text-xs font-bold text-slate-700 mb-1"
+            >
               NIP / Username
             </label>
             <input
+              id="reg-username"
+              name="username"
               type="text"
+              autoComplete="username"
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -126,11 +158,17 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label
+              htmlFor="reg-fullname"
+              className="block text-xs font-bold text-slate-700 mb-1"
+            >
               Nama Lengkap & Gelar
             </label>
             <input
+              id="reg-fullname"
+              name="name"
               type="text"
+              autoComplete="name"
               required
               value={nama}
               onChange={(e) => setNama(e.target.value)}
@@ -192,46 +230,100 @@ export default function RegisterPage() {
             )}
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Mata Pelajaran yang Diampu (Opsional)
-            </label>
-            <input
-              type="text"
-              value={mapel}
-              onChange={(e) => setMapel(e.target.value)}
-              placeholder="Contoh: Matematika"
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 text-sm font-semibold text-slate-900 outline-none transition"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Kata Sandi
+                Mata Pelajaran (Opsional)
               </label>
               <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                type="text"
+                value={mapel}
+                onChange={(e) => setMapel(e.target.value)}
+                placeholder="Contoh: Matematika"
                 className="w-full h-11 px-3.5 rounded-xl border border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 text-sm font-semibold text-slate-900 outline-none transition"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Ulangi Sandi
+                No. WhatsApp (Opsional)
               </label>
               <input
-                type="password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="••••••••"
+                type="tel"
+                value={noHp}
+                onChange={(e) => setNoHp(e.target.value)}
+                placeholder="Contoh: 08123456789"
                 className="w-full h-11 px-3.5 rounded-xl border border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 text-sm font-semibold text-slate-900 outline-none transition"
               />
+            </div>
+          </div>
+
+          {/* Kata Sandi dengan Eye Toggle */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="reg-password"
+                className="block text-xs font-bold text-slate-700 mb-1"
+              >
+                Kata Sandi
+              </label>
+              <div className="relative">
+                <input
+                  id="reg-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full h-11 pl-3.5 pr-10 rounded-xl border border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 text-sm font-semibold text-slate-900 outline-none transition"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-2.5 top-3 p-1 text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4 text-blue-600" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="reg-confirm-password"
+                className="block text-xs font-bold text-slate-700 mb-1"
+              >
+                Ulangi Sandi
+              </label>
+              <div className="relative">
+                <input
+                  id="reg-confirm-password"
+                  name="confirmPassword"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full h-11 pl-3.5 pr-10 rounded-xl border border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 text-sm font-semibold text-slate-900 outline-none transition"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-2.5 top-3 p-1 text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="w-4 h-4 text-blue-600" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
 
