@@ -29,7 +29,7 @@ export default function BottomNav() {
     loadSession();
   }, [pathname]);
 
-  // Sembunyikan navbar di halaman login & register
+  // Sembunyikan navbar di halaman login & register & cetak-qr
   if (pathname === '/login' || pathname === '/register' || pathname === '/cetak-qr') {
     return null;
   }
@@ -81,7 +81,7 @@ export default function BottomNav() {
 
   return (
     <div className="fixed bottom-4 left-0 right-0 z-40 px-3 pointer-events-none no-print">
-      <nav className="max-w-md md:max-w-xl mx-auto bg-white/90 backdrop-blur-xl border border-slate-200/90 shadow-2xl shadow-slate-900/10 rounded-full px-2 py-1.5 flex items-center justify-around pointer-events-auto transition-all">
+      <nav className="max-w-md md:max-w-xl mx-auto bg-white/90 backdrop-blur-2xl border border-slate-200/90 shadow-2xl shadow-slate-900/15 rounded-full p-1.5 flex items-center justify-between pointer-events-auto transition-all">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
@@ -89,18 +89,24 @@ export default function BottomNav() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center justify-center gap-1.5 transition-all duration-300 ${
+              className={`relative flex items-center justify-center h-10 px-3 rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-90 select-none ${
                 isActive
-                  ? 'bg-[#0f172a] text-white font-extrabold px-3.5 py-2 rounded-full shadow-md scale-105'
-                  : 'text-slate-500 hover:text-slate-900 font-bold px-2.5 py-2 rounded-full hover:bg-slate-100/80'
+                  ? 'bg-[#0f172a] text-white shadow-md shadow-slate-900/25'
+                  : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100/70'
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? 'stroke-[2.5]' : 'stroke-2'}`} />
-              {isActive && (
-                <span className="text-xs whitespace-nowrap animate-fade-in">
-                  {item.label}
-                </span>
-              )}
+              <Icon
+                className={`w-4 h-4 flex-shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                  isActive ? 'scale-110 stroke-[2.5]' : 'scale-100 stroke-2'
+                }`}
+              />
+              <span
+                className={`text-xs font-black whitespace-nowrap overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                  isActive ? 'max-w-28 opacity-100 ml-1.5' : 'max-w-0 opacity-0 ml-0'
+                }`}
+              >
+                {item.label}
+              </span>
             </Link>
           );
         })}
