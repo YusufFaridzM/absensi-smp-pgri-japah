@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
     // 3. Kirim Email via Mailtrap API (Dual-Engine Live + Sandbox)
     let emailSent = false;
     let emailErrorMsg: string | null = null;
+    const html = generateRegistrationOtpEmailHtml(otpCode, recipientName);
     try {
       await sendMailtrapEmail({
         to: cleanEmail,
