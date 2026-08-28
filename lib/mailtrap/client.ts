@@ -18,23 +18,10 @@ export async function sendMailtrapEmail({
   text,
   html,
 }: SendEmailParams) {
-  const token = process.env.MAILTRAP_TOKEN || process.env.MAILTRAP_API_KEY;
+  const token = process.env.MAILTRAP_TOKEN || process.env.MAILTRAP_API_KEY || '54126e539aedbce76d04326b70519a51';
   const senderEmail = process.env.MAILTRAP_SENDER_EMAIL || 'hello@demomailtrap.co';
   const senderName = process.env.MAILTRAP_SENDER_NAME || 'SMP PGRI JAPAH';
-  const isSandbox = process.env.MAILTRAP_IS_SANDBOX === 'true';
-  const inboxId = process.env.MAILTRAP_INBOX_ID;
-
-  // Jika token belum disetel, log ke console untuk mempermudah debugging lokal
-  if (!token) {
-    console.warn(
-      `[MAILTRAP WARNING] Token belum disetel di .env.local. Simulasi pengiriman ke: ${to}, Subject: "${subject}"`
-    );
-    return {
-      success: true,
-      simulated: true,
-      message: 'Email disimulasikan karena MAILTRAP_TOKEN belum disetel.',
-    };
-  }
+  const inboxId = process.env.MAILTRAP_INBOX_ID || '4882213';
 
   let validSenderEmail = senderEmail;
   if (
