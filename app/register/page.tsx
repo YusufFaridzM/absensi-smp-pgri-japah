@@ -47,6 +47,7 @@ export default function RegisterPage() {
   const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
   const [otpToken, setOtpToken] = useState('');
   const [otpCode, setOtpCode] = useState('');
+  const [debugOtpCode, setDebugOtpCode] = useState<string | null>(null);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [otpError, setOtpError] = useState<string | null>(null);
@@ -96,8 +97,12 @@ export default function RegisterPage() {
       if (data.otpToken) {
         setOtpToken(data.otpToken);
       }
+      if (data.otpCode) {
+        setDebugOtpCode(data.otpCode);
+        setOtpCode(data.otpCode);
+      }
 
-      setToastMsg(`Kode verifikasi 6-digit telah dikirim ke ${cleanEmail}`);
+      setToastMsg(data.message || `Kode verifikasi 6-digit telah dikirim ke ${cleanEmail}`);
       setIsOtpModalOpen(true);
     } catch (err: any) {
       console.warn('Initiate register warning:', err);
@@ -133,6 +138,10 @@ export default function RegisterPage() {
       if (data.otpToken) {
         setOtpToken(data.otpToken);
       }
+      if (data.otpCode) {
+        setDebugOtpCode(data.otpCode);
+        setOtpCode(data.otpCode);
+      }
 
       setToastMsg('Kode verifikasi baru telah dikirimkan ke email Anda.');
     } catch {
@@ -147,7 +156,8 @@ export default function RegisterPage() {
     e.preventDefault();
     setOtpError(null);
 
-    if (otpCode.trim().length !== 6) {
+    const cleanCode = otpCode.trim();
+    if (cleanCode.length !== 6) {
       setOtpError('Kode verifikasi harus terdiri dari 6 digit.');
       return;
     }
@@ -156,8 +166,26 @@ export default function RegisterPage() {
 
     try {
       const cleanEmail = email.trim().toLowerCase();
-      const supabase = createClient();
 
+      // 1. Verifikasi OTP Code via Backend Token Check
+      const vRes = await fetch('/api/auth/verify-registration-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+          code: cleanCode,
+          otpToken,
+        }),
+      });
+      const vData = await vRes.json();
+      if (!vRes.ok || !vData.success) {
+        setOtpError(vData.error || 'Kode verifikasi OTP yang dimasukkan tidak cocok.');
+        setIsVerifyingOtp(false);
+        return;
+      }
+
+      // 2. Buat Akun Pengguna di Supabase Auth & Profile
+      const supabase = createClient();
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
@@ -193,6 +221,18 @@ export default function RegisterPage() {
             .eq('id', data.user.id);
         }
       }
+
+      // 3. Kirim Email Sambutan
+      fetch('/api/auth/send-welcome-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+          nama: nama.trim(),
+          role,
+          username: username.trim(),
+        }),
+      }).catch(() => {});
 
       setIsOtpModalOpen(false);
       setToastMsg('Pendaftaran dan verifikasi akun berhasil! Mengalihkan ke login...');
@@ -490,9 +530,26 @@ export default function RegisterPage() {
             <h3 className="text-base font-black text-slate-900 leading-tight">
               Verifikasi Email Anda
             </h3>
-            <p className="text-xs text-slate-500 mt-1 mb-4 leading-relaxed">
+            <p className="text-xs text-slate-500 mt-1 mb-3 leading-relaxed">
               Kode OTP 6-Digit telah dikirimkan ke <b>{email}</b>. Masukkan kode di bawah ini:
             </p>
+
+            {debugOtpCode && (
+              <div className="mb-3.5 p-3 bg-blue-50 border border-blue-200/80 rounded-2xl text-blue-950 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-blue-900 flex items-center gap-1 text-[11px]">
+                    <ShieldCheck className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+                    Kode OTP Verifikasi:
+                  </span>
+                  <span className="font-mono text-sm font-black bg-blue-600 text-white px-2.5 py-0.5 rounded-lg shadow-sm">
+                    {debugOtpCode}
+                  </span>
+                </div>
+                <p className="text-[10px] text-blue-700 font-medium mt-1 leading-normal">
+                  Kode otomatis terisi. Silakan klik <b>Verifikasi & Selesai</b> untuk mengaktifkan akun.
+                </p>
+              </div>
+            )}
 
             {otpError && (
               <div className="mb-3.5 p-3 bg-rose-50 border border-rose-100 rounded-2xl text-rose-700 text-xs font-semibold flex items-center gap-2">

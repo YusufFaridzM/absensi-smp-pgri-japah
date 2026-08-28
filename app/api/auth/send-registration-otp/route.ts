@@ -25,18 +25,22 @@ export async function POST(req: NextRequest) {
 
     // 2. Kirim Email via Mailtrap API (Dual-Engine Live + Sandbox)
     let emailSent = false;
+    let isSandbox = false;
+    let isLive = false;
     let emailErrorMsg: string | null = null;
     const html = generateRegistrationOtpEmailHtml(otpCode, recipientName);
 
     try {
-      await sendMailtrapEmail({
+      const mailResult = await sendMailtrapEmail({
         to: cleanEmail,
         toName: recipientName,
         subject: `[SMP PGRI JAPAH] ${otpCode} adalah Kode Verifikasi Pendaftaran Anda`,
         text: `Kode verifikasi pendaftaran akun Anda adalah ${otpCode}. Berlaku selama 15 menit.`,
         html,
       });
-      emailSent = true;
+      emailSent = mailResult?.success || false;
+      isSandbox = mailResult?.isSandbox || false;
+      isLive = mailResult?.isLive || false;
     } catch (mailErr: any) {
       console.warn('[MAILTRAP OTP SEND WARN]', mailErr);
       emailErrorMsg = mailErr?.message || null;
@@ -46,8 +50,13 @@ export async function POST(req: NextRequest) {
       success: true,
       email: cleanEmail,
       otpToken,
+      otpCode,
       emailSent,
-      message: `Kode verifikasi 6-digit telah dikirim ke ${cleanEmail}. Silakan periksa kotak masuk atau spam email Anda.`,
+      isSandbox,
+      isLive,
+      message: isLive
+        ? `Kode verifikasi 6-digit telah dikirim ke ${cleanEmail}. Silakan periksa kotak masuk atau spam email Anda.`
+        : `Kode verifikasi 6-digit: ${otpCode} (Mailtrap Sandbox mode).`,
     });
   } catch (error: any) {
     console.error('Error in send-registration-otp route:', error);
