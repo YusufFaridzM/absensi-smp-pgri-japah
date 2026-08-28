@@ -482,5 +482,96 @@ export const dbRepository = {
       totalAlpa: effectiveAlpa,
       persentaseKehadiran,
     };
-  }
+  },
+
+  // --- MANAJEMEN PENGGUNA (GURU, WALI KELAS, KEPALA SEKOLAH - KECUALI ADMIN) ---
+  async getAllUsers(filter?: { role?: string; search?: string }): Promise<User[]> {
+    const supabase = createClient();
+    try {
+      let query = supabase
+        .from('profiles')
+        .select('*')
+        .neq('role', 'admin') // Saring/kecualikan role admin
+        .order('created_at', { ascending: false });
+
+      if (filter?.role && filter.role !== 'ALL') {
+        query = query.eq('role', filter.role);
+      }
+
+      if (filter?.search) {
+        const q = filter.search.trim();
+        query = query.or(`full_name.ilike.%${q}%,username.ilike.%${q}%`);
+      }
+
+      const { data, error } = await query;
+      if (error || !data) return [];
+
+      return data.map((row: any) => ({
+        id: row.id,
+        username: row.username,
+        nama: row.full_name || 'Tanpa Nama',
+        role: row.role,
+        mapel: row.subject || undefined,
+        noHp: row.phone || undefined,
+        kelasWali: row.homeroom_class || undefined,
+        isAdmin: row.role === 'admin',
+        createdAt: row.created_at || new Date().toISOString(),
+      }));
+    } catch (e) {
+      console.warn('Error fetching all users:', e);
+      return [];
+    }
+  },
+
+  async updateUser(id: string, updateData: {
+    nama?: string;
+    role?: 'guru' | 'wali_kelas' | 'kepala_sekolah';
+    mapel?: string;
+    noHp?: string;
+    kelasWali?: string;
+  }): Promise<boolean> {
+    const supabase = createClient();
+    try {
+      const payload: any = {
+        updated_at: new Date().toISOString(),
+      };
+
+      if (updateData.nama !== undefined) payload.full_name = updateData.nama.trim();
+      if (updateData.role !== undefined) payload.role = updateData.role;
+      if (updateData.mapel !== undefined) payload.subject = updateData.mapel.trim() || null;
+      if (updateData.noHp !== undefined) payload.phone = updateData.noHp.trim() || null;
+      if (updateData.kelasWali !== undefined) {
+        payload.homeroom_class = updateData.role === 'wali_kelas' ? updateData.kelasWali : null;
+      }
+
+      const { error } = await supabase
+        .from('profiles')
+        .update(payload)
+        .eq('id', id);
+
+      if (error) throw error;
+      return true;
+    } catch (e) {
+      console.error('Error updating user profile:', e);
+      throw e;
+    }
+  },
+
+  async deleteUser(id: string): Promise<boolean> {
+    const supabase = createClient();
+    try {
+      // Hapus data dari profiles (akan cascade ke relasi lainnya)
+      const { error } = await supabase
+        .from('profiles')
+        .delete()
+        .eq('id', id)
+        .neq('role', 'admin'); // Proteksi ekstra agar admin tidak bisa terhapus
+
+      if (error) throw error;
+      return true;
+    } catch (e) {
+      console.error('Error deleting user profile:', e);
+      throw e;
+    }
+  },
 };

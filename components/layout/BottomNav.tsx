@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, QrCode, Users, FileSpreadsheet, UserCircle, UserCheck } from 'lucide-react';
+import { LayoutDashboard, QrCode, Users, FileSpreadsheet, UserCircle, UserCheck, Users2 } from 'lucide-react';
 import { getAuthSession } from '@/lib/auth/session';
 import { UserRole } from '@/types';
 
@@ -61,10 +61,10 @@ export default function BottomNav() {
     // Role admin / default
     return [
       { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-      { label: 'Absen Guru', href: '/scan-guru', icon: UserCheck },
-      { label: 'Scan Siswa', href: '/scan', icon: QrCode },
+      { label: 'Kelola Guru', href: '/guru', icon: Users2 },
       { label: 'Data Murid', href: '/siswa', icon: Users },
       { label: 'QR Guru', href: '/qr-guru', icon: QrCode },
+      { label: 'Rekap', href: '/rekap', icon: FileSpreadsheet },
       { label: 'Profil', href: '/profile', icon: UserCircle },
     ];
   };

@@ -19,6 +19,8 @@ import {
   ChevronRight,
   TrendingUp,
   UserCheck,
+  Sparkles,
+  Users2,
 } from 'lucide-react';
 import { formatTanggalIndo, getTodayDateString } from '@/lib/utils/helper';
 
@@ -272,16 +274,29 @@ export default function DashboardPage() {
         )}
 
         {user.role === 'admin' && (
-          <Link
-            href="/qr-guru"
-            className="bg-white hover:bg-indigo-50/50 p-4 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col items-center text-center transition group"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mb-2 shadow-md shadow-indigo-500/20 group-hover:scale-110 transition">
-              <QrCode className="w-6 h-6" />
-            </div>
-            <span className="text-xs font-bold text-slate-800">QR Guru</span>
-            <span className="text-[10px] text-slate-400">Pusat KS</span>
-          </Link>
+          <>
+            <Link
+              href="/guru"
+              className="bg-white hover:bg-blue-50/50 p-4 rounded-3xl border border-blue-200/80 shadow-sm flex flex-col items-center text-center transition group"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center mb-2 shadow-md shadow-blue-500/20 group-hover:scale-110 transition">
+                <Users2 className="w-6 h-6" />
+              </div>
+              <span className="text-xs font-bold text-slate-800">Kelola Guru</span>
+              <span className="text-[10px] text-blue-600 font-semibold">Data Akun</span>
+            </Link>
+
+            <Link
+              href="/qr-guru"
+              className="bg-white hover:bg-indigo-50/50 p-4 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col items-center text-center transition group"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mb-2 shadow-md shadow-indigo-500/20 group-hover:scale-110 transition">
+                <QrCode className="w-6 h-6" />
+              </div>
+              <span className="text-xs font-bold text-slate-800">QR Guru</span>
+              <span className="text-[10px] text-slate-400">Pusat KS</span>
+            </Link>
+          </>
         )}
       </div>
 

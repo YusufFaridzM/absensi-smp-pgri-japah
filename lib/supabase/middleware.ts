@@ -54,6 +54,11 @@ export async function updateSession(request: NextRequest) {
     const role = user.user_metadata?.role as string;
     const path = request.nextUrl.pathname;
 
+    // Rute /guru khusus untuk role admin
+    if (path.startsWith('/guru') && role !== 'admin') {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
+
     // Guru tidak memiliki akses ke Data Murid, Cetak QR, dan QR Guru
     if (role === 'guru') {
       if (path.startsWith('/siswa') || path.startsWith('/cetak-qr') || path.startsWith('/qr-guru')) {
