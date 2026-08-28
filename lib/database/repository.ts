@@ -290,7 +290,7 @@ export const dbRepository = {
           time,
           status,
           notes,
-          profiles!inner(id, full_name, username, role, subject)
+          profiles(id, full_name, username, role)
         `)
         .eq('date', dateStr)
         .order('time', { ascending: false });
@@ -307,12 +307,40 @@ export const dbRepository = {
           nama: row.profiles?.full_name || 'Guru',
           username: row.profiles?.username || '-',
           role: row.profiles?.role || 'guru',
-          mapel: row.profiles?.subject || '-',
+          mapel: '-',
           tanggal: row.date,
           waktu: row.time,
           status: row.status,
           keterangan: row.notes,
         }));
+      } else if (error) {
+        // Fallback jika foreign key join gagal: ambil data teacher_attendance lalu join profiles terpisah
+        const { data: rawAtt, error: rawErr } = await supabase
+          .from('teacher_attendance')
+          .select('*')
+          .eq('date', dateStr)
+          .order('time', { ascending: false });
+
+        if (!rawErr && rawAtt && rawAtt.length > 0) {
+          const { data: allProfiles } = await supabase.from('profiles').select('id, full_name, username, role');
+          const profileMap = new Map((allProfiles || []).map((p: any) => [p.id, p]));
+
+          records = rawAtt.map((row: any) => {
+            const p = profileMap.get(row.user_id);
+            return {
+              id: row.id,
+              userId: row.user_id,
+              nama: p?.full_name || 'Guru',
+              username: p?.username || '-',
+              role: p?.role || 'guru',
+              mapel: '-',
+              tanggal: row.date,
+              waktu: row.time,
+              status: row.status,
+              keterangan: row.notes,
+            };
+          });
+        }
       }
     } catch (e) {
       console.warn('Error querying teacher attendance:', e);
