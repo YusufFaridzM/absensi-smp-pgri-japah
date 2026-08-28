@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
   QrCode,
+  Barcode,
   Users,
   FileSpreadsheet,
   UserCircle,
@@ -71,7 +72,6 @@ export default function BottomNav() {
       { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
       { label: 'Kelola Guru', href: '/guru', icon: Users2 },
       { label: 'Data Murid', href: '/siswa', icon: Users },
-      { label: 'QR Guru', href: '/qr-guru', icon: QrCode },
       { label: 'Rekap', href: '/rekap', icon: FileSpreadsheet },
       { label: 'Profil', href: '/profile', icon: UserCircle },
     ];

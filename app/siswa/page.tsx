@@ -161,13 +161,15 @@ export default function SiswaPage() {
             <span className="hidden sm:inline">Tambah</span>
           </button>
 
-          <Link
-            href="/cetak-qr"
-            className="min-h-[44px] px-3.5 bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-xs rounded-2xl flex items-center gap-1.5 shadow-sm transition"
-          >
-            <Printer className="w-4 h-4" />
-            <span className="hidden sm:inline">Cetak Semua</span>
-          </Link>
+          {user.role !== 'admin' && (
+            <Link
+              href="/cetak-qr"
+              className="min-h-[44px] px-3.5 bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-xs rounded-2xl flex items-center gap-1.5 shadow-sm transition"
+            >
+              <Printer className="w-4 h-4" />
+              <span className="hidden sm:inline">Cetak Semua</span>
+            </Link>
+          )}
         </div>
 
         {/* Filter Kelas (Bisa dipilih jika Developer atau Wali melihat kelas lain) */}
@@ -201,6 +203,7 @@ export default function SiswaPage() {
 
         <SiswaTable
           listSiswa={filteredSiswa}
+          userRole={user.role}
           onEdit={handleOpenEdit}
           onDelete={(s) => setDeletingSiswa(s)}
           onShowQr={(s) => setPreviewQrSiswa(s)}

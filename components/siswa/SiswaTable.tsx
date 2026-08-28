@@ -7,6 +7,7 @@ import { QRCodeSVG } from 'qrcode.react';
 
 interface SiswaTableProps {
   listSiswa: Siswa[];
+  userRole?: string;
   onEdit: (siswa: Siswa) => void;
   onDelete: (siswa: Siswa) => void;
   onShowQr: (siswa: Siswa) => void;
@@ -14,6 +15,7 @@ interface SiswaTableProps {
 
 export default function SiswaTable({
   listSiswa,
+  userRole,
   onEdit,
   onDelete,
   onShowQr,
@@ -48,13 +50,15 @@ export default function SiswaTable({
           </div>
 
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            <button
-              onClick={() => onShowQr(siswa)}
-              title="Lihat QR Code"
-              className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 flex items-center justify-center transition"
-            >
-              <QrCode className="w-4 h-4" />
-            </button>
+            {userRole !== 'admin' && (
+              <button
+                onClick={() => onShowQr(siswa)}
+                title="Lihat QR Code"
+                className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 flex items-center justify-center transition"
+              >
+                <QrCode className="w-4 h-4" />
+              </button>
+            )}
             <button
               onClick={() => onEdit(siswa)}
               title="Edit Siswa"

@@ -118,7 +118,7 @@ export default function QrGuruPage() {
         router.replace('/login');
         return;
       }
-      if (session.role !== 'kepala_sekolah' && session.role !== 'admin') {
+      if (session.role !== 'kepala_sekolah') {
         router.replace('/dashboard');
         return;
       }

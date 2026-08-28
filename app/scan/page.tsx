@@ -161,19 +161,21 @@ export default function ScanPage() {
           </Link>
           <div>
             <h1 className="text-base font-extrabold text-white leading-tight">
-              Scan Presensi Siswa
+              {user.role === 'kepala_sekolah' ? 'Scan Barcode Siswa' : 'Scan Presensi Siswa'}
             </h1>
             <p className="text-xs text-blue-200/80 font-medium mt-0.5">Pencatatan Otomatis Realtime</p>
           </div>
         </div>
 
-        <Link
-          href="/scan-guru"
-          className="relative z-10 px-3 py-1.5 rounded-xl bg-blue-600/30 hover:bg-blue-600/50 border border-blue-400/30 text-blue-200 text-[11px] font-extrabold transition flex items-center gap-1"
-        >
-          <span>Absen Guru</span>
-          <span>➔</span>
-        </Link>
+        {user.role !== 'kepala_sekolah' && (
+          <Link
+            href="/scan-guru"
+            className="relative z-10 px-3 py-1.5 rounded-xl bg-blue-600/30 hover:bg-blue-600/50 border border-blue-400/30 text-blue-200 text-[11px] font-extrabold transition flex items-center gap-1"
+          >
+            <span>Absen Guru</span>
+            <span>➔</span>
+          </Link>
+        )}
       </div>
 
       {/* Banner Notifikasi Siswa Terakhir Berhasil Di-Scan */}

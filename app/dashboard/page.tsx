@@ -10,6 +10,7 @@ import AttendanceGauge from '@/components/dashboard/AttendanceGauge';
 import {
   Users,
   QrCode,
+  Barcode,
   FileSpreadsheet,
   CheckCircle,
   Clock,
@@ -70,8 +71,8 @@ export default function DashboardPage() {
 
       const today = getTodayDateString();
 
-      // Cek status presensi guru jika bukan kepala sekolah
-      if (session.role !== 'kepala_sekolah') {
+      // Cek status presensi guru jika bukan kepala sekolah & bukan admin
+      if (session.role !== 'kepala_sekolah' && session.role !== 'admin') {
         const tAtt = await dbRepository.getTeacherTodayAttendance(session.id);
         setTeacherAttendance(tAtt);
       }
@@ -121,7 +122,7 @@ export default function DashboardPage() {
   const todayStr = formatTanggalIndo(getTodayDateString());
   const showFilter = user.role === 'admin' || user.role === 'kepala_sekolah';
   const showSiswaMenu = user.role === 'wali_kelas' || user.role === 'admin' || user.role === 'kepala_sekolah';
-  const showCetakQr = user.role === 'admin';
+  const showCetakQr = false;
 
   return (
     <div className="py-4 px-4 max-w-md md:max-w-xl mx-auto animate-fade-in pb-28">
@@ -203,7 +204,7 @@ export default function DashboardPage() {
       </div>
 
       {/* 3. STATUS PRESENSI GURU MANDIRI (Bagi Guru & Wali Kelas) */}
-      {user.role !== 'kepala_sekolah' && (
+      {user.role !== 'kepala_sekolah' && user.role !== 'admin' && (
         <div className="mb-4 bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
@@ -248,8 +249,8 @@ export default function DashboardPage() {
         </h3>
 
         <div className="grid grid-cols-2 gap-2.5">
-          {/* Action 1: Scan Siswa (atau QR Guru untuk Kepala Sekolah) */}
-          {user.role === 'kepala_sekolah' ? (
+          {/* Kepala Sekolah: Layar QR Guru */}
+          {user.role === 'kepala_sekolah' && (
             <Link
               href="/qr-guru"
               className="bg-white hover:bg-indigo-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
@@ -264,7 +265,10 @@ export default function DashboardPage() {
                 <span className="text-[10px] text-indigo-600 font-bold">Pusat Absen KS</span>
               </div>
             </Link>
-          ) : (
+          )}
+
+          {/* Guru & Wali Kelas: Scan QR Siswa */}
+          {(user.role === 'guru' || user.role === 'wali_kelas') && (
             <Link
               href="/scan"
               className="bg-white hover:bg-blue-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
@@ -329,24 +333,6 @@ export default function DashboardPage() {
                   Kelola Guru
                 </span>
                 <span className="text-[10px] text-amber-600 font-bold">Data Pengguna</span>
-              </div>
-            </Link>
-          )}
-
-          {/* Action 5: Cetak QR (Khusus Admin) */}
-          {showCetakQr && (
-            <Link
-              href="/cetak-qr"
-              className="bg-white hover:bg-slate-50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
-            >
-              <div className="w-10 h-10 rounded-2xl bg-slate-700 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition">
-                <Printer className="w-5 h-5" />
-              </div>
-              <div>
-                <span className="text-xs font-extrabold text-slate-900 block leading-tight">
-                  Cetak QR
-                </span>
-                <span className="text-[10px] text-slate-500 font-bold">Format A4</span>
               </div>
             </Link>
           )}
