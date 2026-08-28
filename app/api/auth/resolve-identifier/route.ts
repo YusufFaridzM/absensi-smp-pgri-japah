@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('Error in resolve-identifier route:', error);
     return NextResponse.json({
-      email: `${identifier.trim().toLowerCase()}@gmail.com`,
+      email: '',
     });
   }
 }
