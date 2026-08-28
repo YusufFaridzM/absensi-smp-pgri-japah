@@ -209,15 +209,11 @@ export default function ScanGuruPage() {
 
       {/* Kamera Pemindai */}
       <div className="space-y-4">
-        <div className="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm">
-          <div className="flex items-center gap-2 mb-3 px-1">
-            <QrCode className="w-4 h-4 text-indigo-600" />
-            <h3 className="text-xs font-extrabold text-slate-800">
-              Arahkan Kamera ke QR Kepala Sekolah
-            </h3>
-          </div>
-          <QrScannerModal onScanSuccess={handleScanSuccess} />
-        </div>
+        <QrScannerModal
+          onScanSuccess={handleScanSuccess}
+          title="Scan QR Kepala Sekolah"
+          helperText="Arahkan kamera utama ke QR Code di layar Kepala Sekolah"
+        />
 
         {/* Panduan Pemakaian */}
         <div className="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-4 text-xs text-indigo-950 leading-relaxed space-y-1.5">

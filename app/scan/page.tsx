@@ -144,7 +144,11 @@ export default function ScanPage() {
 
       {!scannedSiswa ? (
         <div className="space-y-4">
-          <QrScannerModal onScanSuccess={handleScanSuccess} />
+          <QrScannerModal
+            onScanSuccess={handleScanSuccess}
+            title="Scan Kartu Siswa"
+            helperText="Arahkan kamera utama ke QR Code Kartu Pelajar Siswa"
+          />
 
           <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4 text-xs text-blue-900 leading-relaxed">
             <p className="font-bold mb-1">Tips Pemindaian:</p>
