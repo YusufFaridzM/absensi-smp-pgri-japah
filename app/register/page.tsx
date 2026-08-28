@@ -167,62 +167,37 @@ export default function RegisterPage() {
     try {
       const cleanEmail = email.trim().toLowerCase();
 
-      // 1. Verifikasi OTP Code via Backend Token Check
-      const vRes = await fetch('/api/auth/verify-registration-otp', {
+      // Memanggil endpoint penyelesaian registrasi (menangani verifikasi OTP & re-registrasi akun yang pernah dihapus admin)
+      const res = await fetch('/api/auth/complete-registration', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: cleanEmail,
-          code: cleanCode,
+          password,
+          username: username.trim(),
+          nama: nama.trim(),
+          role,
+          mapel: mapel.trim() || undefined,
+          noHp: noHp.trim() || undefined,
+          kelasWali,
           otpToken,
+          otpCode: cleanCode,
         }),
       });
-      const vData = await vRes.json();
-      if (!vRes.ok || !vData.success) {
-        setOtpError(vData.error || 'Kode verifikasi OTP yang dimasukkan tidak cocok.');
-        setIsVerifyingOtp(false);
-        return;
+
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
       }
 
-      // 2. Buat Akun Pengguna di Supabase Auth & Profile
-      const supabase = createClient();
-      const { data, error } = await supabase.auth.signUp({
-        email: cleanEmail,
-        password,
-        options: {
-          data: {
-            username: username.trim(),
-            full_name: nama.trim(),
-            role: role as UserRole,
-            subject: mapel.trim() || undefined,
-            phone: noHp.trim() || undefined,
-          },
-        },
-      });
-
-      if (error) {
-        throw new Error(
-          error.message.includes('User already registered')
-            ? 'Email atau NIP ini sudah terdaftar sebelumnya. Silakan langsung masuk di halaman Login.'
-            : error.message
-        );
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Gagal menyelesaikan pendaftaran.');
       }
 
-      if (data.user) {
-        const updateData: any = {};
-        if (role === 'wali_kelas') updateData.homeroom_class = kelasWali;
-        if (mapel) updateData.subject = mapel.trim();
-        if (noHp) updateData.phone = noHp.trim();
-
-        if (Object.keys(updateData).length > 0) {
-          await supabase
-            .from('profiles')
-            .update(updateData)
-            .eq('id', data.user.id);
-        }
-      }
-
-      // 3. Kirim Email Sambutan
+      // Kirim Email Sambutan secara asinkron
       fetch('/api/auth/send-welcome-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

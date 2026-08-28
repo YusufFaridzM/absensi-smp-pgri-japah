@@ -283,9 +283,25 @@ export default function KelolaGuruPage() {
     if (!deleteTargetUser) return;
 
     try {
-      await dbRepository.deleteUser(deleteTargetUser.id);
+      const res = await fetch(`/api/admin/users?id=${deleteTargetUser.id}`, {
+        method: 'DELETE',
+      });
+
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
+
+      if (!res.ok) {
+        // Fallback ke repository jika API route gagal
+        await dbRepository.deleteUser(deleteTargetUser.id);
+      }
+
       setToastMsg({
-        message: `Akun ${deleteTargetUser.nama} telah berhasil dihapus.`,
+        message: data.message || `Akun ${deleteTargetUser.nama} telah berhasil dihapus secara permanen.`,
         type: 'success',
       });
       setIsDeleteDialogOpen(false);

@@ -154,3 +154,58 @@ export async function PUT(req: NextRequest) {
     );
   }
 }
+
+// Hapus Pengguna oleh Admin (Dari Auth & Profiles)
+export async function DELETE(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const userId = searchParams.get('id');
+
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'User ID wajib diisi.' },
+        { status: 400 }
+      );
+    }
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    // 1. Hapus dari Supabase Auth jika Service Role Key tersedia
+    if (serviceRoleKey) {
+      try {
+        const adminClient = createClient(supabaseUrl, serviceRoleKey);
+        await (adminClient as any).auth.admin.deleteUser(userId);
+      } catch (authErr) {
+        console.warn('Auth admin delete user warning:', authErr);
+      }
+    }
+
+    // 2. Hapus dari tabel profiles DB
+    const authClient = serviceRoleKey
+      ? createClient(supabaseUrl, serviceRoleKey)
+      : createClient(supabaseUrl, supabaseAnonKey);
+
+    const { error: profileError } = await authClient
+      .from('profiles')
+      .delete()
+      .eq('id', userId)
+      .neq('role', 'admin');
+
+    if (profileError) {
+      throw profileError;
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Akun pengguna berhasil dihapus secara permanen.',
+    });
+  } catch (error: any) {
+    console.error('Error deleting user by admin:', error);
+    return NextResponse.json(
+      { error: error?.message || 'Gagal menghapus akun pengguna.' },
+      { status: 500 }
+    );
+  }
+}

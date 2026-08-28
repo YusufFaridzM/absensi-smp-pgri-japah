@@ -55,8 +55,42 @@ export async function sendMailtrapEmail({
     category: 'Authentication',
   };
 
+  // 0. Coba Pengiriman Live via Resend API (jika RESEND_API_KEY tersedia)
+  const resendApiKey = process.env.RESEND_API_KEY;
+  if (resendApiKey) {
+    try {
+      const resendResponse = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: process.env.RESEND_SENDER || 'SMP PGRI JAPAH <onboarding@resend.dev>',
+          to: [to],
+          subject: subject,
+          html: html,
+          text: text || '',
+        }),
+      });
+
+      const resendData = await resendResponse.json();
+      if (resendResponse.ok && resendData.id) {
+        return {
+          success: true,
+          data: resendData,
+          isLive: true,
+          provider: 'Resend',
+        };
+      }
+      console.warn('[RESEND LIVE SEND WARN]', resendData);
+    } catch (resendErr) {
+      console.warn('[RESEND LIVE SEND ERROR]', resendErr);
+    }
+  }
+
   try {
-    // 1. Coba Pengiriman Utama (Live Sending)
+    // 1. Coba Pengiriman Utama (Live Sending Mailtrap)
     const response = await fetch(primaryEndpoint, {
       method: 'POST',
       headers: {
@@ -79,6 +113,7 @@ export async function sendMailtrapEmail({
         success: true,
         data,
         isLive: true,
+        provider: 'Mailtrap Live',
       };
     }
 
