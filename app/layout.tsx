@@ -49,30 +49,6 @@ export default function RootLayout({
 }) {
   return (
     <html lang="id" className={urbanist.variable}>
-      <head>
-        <link rel="manifest" href="/manifest.json" />
-        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-        <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="Presensi PGRI" />
-        <meta name="theme-color" content="#0f172a" />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              if ('serviceWorker' in navigator) {
-                window.addEventListener('load', function() {
-                  navigator.serviceWorker.register('/sw.js').then(function(reg) {
-                    console.log('PWA ServiceWorker registered with scope:', reg.scope);
-                  }).catch(function(err) {
-                    console.log('PWA ServiceWorker registration failed:', err);
-                  });
-                });
-              }
-            `,
-          }}
-        />
-      </head>
       <body className="font-sans antialiased bg-[#f8fafc] text-slate-900 min-h-screen">
         <PwaPrompt />
         <div className="min-h-screen pb-[calc(env(safe-area-inset-bottom)+76px)] pt-[env(safe-area-inset-top)]">
