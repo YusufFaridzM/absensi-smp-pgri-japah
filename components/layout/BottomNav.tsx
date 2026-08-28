@@ -12,6 +12,7 @@ import {
   UserCircle,
   UserCheck,
   Users2,
+  Settings,
 } from 'lucide-react';
 import { getAuthSession } from '@/lib/auth/session';
 import { UserRole } from '@/types';
@@ -42,6 +43,7 @@ export default function BottomNav() {
         { label: 'QR Guru', href: '/qr-guru', icon: QrCode },
         { label: 'Data Murid', href: '/siswa', icon: Users },
         { label: 'Rekap', href: '/rekap', icon: FileSpreadsheet },
+        { label: 'Pengaturan', href: '/pengaturan', icon: Settings },
         { label: 'Profil', href: '/profile', icon: UserCircle },
       ];
     }
@@ -72,7 +74,7 @@ export default function BottomNav() {
       { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
       { label: 'Kelola Guru', href: '/guru', icon: Users2 },
       { label: 'Data Murid', href: '/siswa', icon: Users },
-      { label: 'Rekap', href: '/rekap', icon: FileSpreadsheet },
+      { label: 'Pengaturan', href: '/pengaturan', icon: Settings },
       { label: 'Profil', href: '/profile', icon: UserCircle },
     ];
   };

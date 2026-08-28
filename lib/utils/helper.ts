@@ -47,3 +47,50 @@ export function formatTanggalIndo(dateStr: string): string {
 
   return `${day} ${namaBulan[month] || ''} ${year}`;
 }
+
+import { SchoolSettings } from '@/types';
+
+export const DEFAULT_SCHOOL_SETTINGS: SchoolSettings = {
+  namaSekolah: 'SMP PGRI 1 JAPAH',
+  npsn: '20315201',
+  alamat: 'Jl. Raya Japah - Todanan, Japah, Kabupaten Blora',
+  jamMasuk: '07:00',
+  toleransiMenit: 15,
+  jamPulang: '13:30',
+  hariLibur: ['2026-08-17', '2026-12-25', '2026-01-01'],
+  liburAkhirPekan: true,
+};
+
+export function getSchoolSettings(): SchoolSettings {
+  if (typeof window === 'undefined') return DEFAULT_SCHOOL_SETTINGS;
+  try {
+    const saved = localStorage.getItem('school_settings_config');
+    if (!saved) return DEFAULT_SCHOOL_SETTINGS;
+    return { ...DEFAULT_SCHOOL_SETTINGS, ...JSON.parse(saved) };
+  } catch {
+    return DEFAULT_SCHOOL_SETTINGS;
+  }
+}
+
+export function saveSchoolSettings(settings: SchoolSettings) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem('school_settings_config', JSON.stringify(settings));
+  } catch (e) {
+    console.warn('Gagal menyimpan pengaturan sekolah:', e);
+  }
+}
+
+export function checkIsLate(timeStr: string, settings?: SchoolSettings): boolean {
+  const cfg = settings || getSchoolSettings();
+  if (!timeStr) return false;
+
+  const [hStr, mStr] = timeStr.split(':');
+  const actualMinutes = parseInt(hStr, 10) * 60 + parseInt(mStr, 10);
+
+  const [masukH, masukM] = cfg.jamMasuk.split(':');
+  const limitMinutes = parseInt(masukH, 10) * 60 + parseInt(masukM, 10) + (cfg.toleransiMenit || 0);
+
+  return actualMinutes > limitMinutes;
+}
+

@@ -7,6 +7,7 @@ import { getAuthSession } from '@/lib/auth/session';
 import { dbRepository } from '@/lib/database/repository';
 import { User, AttendanceSummary, AttendanceRecord } from '@/types';
 import AttendanceGauge from '@/components/dashboard/AttendanceGauge';
+import AttendanceChart from '@/components/dashboard/AttendanceChart';
 import {
   Users,
   QrCode,
@@ -202,6 +203,11 @@ export default function DashboardPage() {
       <div className="mb-4">
         <AttendanceGauge summary={summary} />
       </div>
+
+      {/* 2.1 ATTENDANCE ANALYTICS CHART */}
+      {summary && (
+        <AttendanceChart summary={summary} />
+      )}
 
       {/* 3. STATUS PRESENSI GURU MANDIRI (Bagi Guru & Wali Kelas) */}
       {user.role !== 'kepala_sekolah' && user.role !== 'admin' && (

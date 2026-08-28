@@ -66,3 +66,15 @@ export interface TeacherAttendanceSummary {
   totalSakit: number;
   persentaseKehadiran: number;
 }
+
+export interface SchoolSettings {
+  namaSekolah: string;
+  npsn: string;
+  alamat: string;
+  jamMasuk: string; // e.g. "07:00"
+  toleransiMenit: number; // e.g. 15
+  jamPulang: string; // e.g. "13:30"
+  hariLibur: string[]; // e.g. ["2026-08-17", "2026-12-25"]
+  liburAkhirPekan: boolean; // Minggu / Sabtu
+}
+
