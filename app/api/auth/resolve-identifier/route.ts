@@ -30,27 +30,52 @@ export async function POST(req: NextRequest) {
 
     const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-    // 2. Cari di tabel profiles berdasarkan username
-    const { data: profile, error } = await supabase
+    // 2. Cari di tabel profiles berdasarkan username atau full_name
+    const { data: profile } = await supabase
       .from('profiles')
-      .select('id, username')
-      .ilike('username', cleanInput)
+      .select('id, username, full_name')
+      .or(`username.ilike.${cleanInput},full_name.ilike.${cleanInput}`)
       .limit(1)
       .maybeSingle();
 
-    if (profile?.id && serviceRoleKey) {
+    if (serviceRoleKey) {
       const adminClient = createClient(supabaseUrl, serviceRoleKey);
-      const { data: authUser, error: authError } = await (adminClient as any).auth.admin.getUserById(profile.id);
-      if (!authError && authUser?.user?.email) {
-        return NextResponse.json({
-          email: authUser.user.email,
-        });
+
+      // Jika profile ID ditemukan, ambil email dari auth.users
+      if (profile?.id) {
+        const { data: authUser, error: authError } = await (adminClient as any).auth.admin.getUserById(profile.id);
+        if (!authError && authUser?.user?.email) {
+          return NextResponse.json({
+            email: authUser.user.email,
+          });
+        }
+      }
+
+      // Jika profil tidak berelasi langsung, cari di seluruh daftar user auth.users via metadata
+      try {
+        const { data: userData } = await (adminClient as any).auth.admin.listUsers();
+        if (userData?.users) {
+          const matchUser = userData.users.find(
+            (u: any) =>
+              u.email?.toLowerCase() === cleanInput.toLowerCase() ||
+              u.user_metadata?.username?.toLowerCase() === cleanInput.toLowerCase() ||
+              u.user_metadata?.full_name?.toLowerCase() === cleanInput.toLowerCase()
+          );
+          if (matchUser?.email) {
+            return NextResponse.json({
+              email: matchUser.email,
+            });
+          }
+        }
+      } catch (listErr) {
+        console.warn('List users search error:', listErr);
       }
     }
 
-    // 3. Fallback default jika username tanpa domain (@gmail.com untuk akun legacy)
+    // 3. Fallback default tanpa spasi untuk legacy akun
+    const safeDomainEmail = `${cleanInput.replace(/\s+/g, '').toLowerCase()}@gmail.com`;
     return NextResponse.json({
-      email: `${cleanInput.toLowerCase()}@gmail.com`,
+      email: safeDomainEmail,
     });
   } catch (error: any) {
     console.error('Error in resolve-identifier route:', error);

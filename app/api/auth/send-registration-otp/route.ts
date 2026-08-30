@@ -50,13 +50,10 @@ export async function POST(req: NextRequest) {
       success: true,
       email: cleanEmail,
       otpToken,
-      otpCode,
       emailSent,
       isSandbox,
       isLive,
-      message: isLive
-        ? `Kode verifikasi 6-digit telah dikirim ke ${cleanEmail}. Silakan periksa kotak masuk atau spam email Anda.`
-        : `Kode verifikasi 6-digit: ${otpCode} (Mailtrap Sandbox mode).`,
+      message: `Kode verifikasi 6-digit telah dikirimkan ke ${cleanEmail}. Silakan periksa kotak masuk (inbox) atau folder spam email Anda.`,
     });
   } catch (error: any) {
     console.error('Error in send-registration-otp route:', error);

@@ -47,7 +47,6 @@ export default function RegisterPage() {
   const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
   const [otpToken, setOtpToken] = useState('');
   const [otpCode, setOtpCode] = useState('');
-  const [debugOtpCode, setDebugOtpCode] = useState<string | null>(null);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [otpError, setOtpError] = useState<string | null>(null);
@@ -97,10 +96,7 @@ export default function RegisterPage() {
       if (data.otpToken) {
         setOtpToken(data.otpToken);
       }
-      if (data.otpCode) {
-        setDebugOtpCode(data.otpCode);
-        setOtpCode(data.otpCode);
-      }
+      setOtpCode(''); // Kosongkan input agar pengguna memasukkan kode dari email secara manual
 
       setToastMsg(data.message || `Kode verifikasi 6-digit telah dikirim ke ${cleanEmail}`);
       setIsOtpModalOpen(true);
@@ -138,10 +134,7 @@ export default function RegisterPage() {
       if (data.otpToken) {
         setOtpToken(data.otpToken);
       }
-      if (data.otpCode) {
-        setDebugOtpCode(data.otpCode);
-        setOtpCode(data.otpCode);
-      }
+      setOtpCode('');
 
       setToastMsg('Kode verifikasi baru telah dikirimkan ke email Anda.');
     } catch {
@@ -506,25 +499,8 @@ export default function RegisterPage() {
               Verifikasi Email Anda
             </h3>
             <p className="text-xs text-slate-500 mt-1 mb-3 leading-relaxed">
-              Kode OTP 6-Digit telah dikirimkan ke <b>{email}</b>. Masukkan kode di bawah ini:
+              Kode OTP 6-Digit telah dikirimkan ke <b>{email}</b>. Periksa kotak masuk (inbox/spam) email Anda dan masukkan kode di bawah ini:
             </p>
-
-            {debugOtpCode && (
-              <div className="mb-3.5 p-3 bg-blue-50 border border-blue-200/80 rounded-2xl text-blue-950 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-extrabold text-blue-900 flex items-center gap-1 text-[11px]">
-                    <ShieldCheck className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
-                    Kode OTP Verifikasi:
-                  </span>
-                  <span className="font-mono text-sm font-black bg-blue-600 text-white px-2.5 py-0.5 rounded-lg shadow-sm">
-                    {debugOtpCode}
-                  </span>
-                </div>
-                <p className="text-[10px] text-blue-700 font-medium mt-1 leading-normal">
-                  Kode otomatis terisi. Silakan klik <b>Verifikasi & Selesai</b> untuk mengaktifkan akun.
-                </p>
-              </div>
-            )}
 
             {otpError && (
               <div className="mb-3.5 p-3 bg-rose-50 border border-rose-100 rounded-2xl text-rose-700 text-xs font-semibold flex items-center gap-2">

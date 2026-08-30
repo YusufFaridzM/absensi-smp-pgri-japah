@@ -105,15 +105,20 @@ export default function LoginPage() {
         password,
       });
 
-      // Jika gagal dan targetEmail berbeda dari input@gmail.com, coba fallback
-      if (error && !input.includes('@') && targetEmail !== `${input.toLowerCase()}@gmail.com`) {
-        const fallbackRes = await supabase.auth.signInWithPassword({
-          email: `${input.toLowerCase()}@gmail.com`,
-          password,
-        });
-        if (!fallbackRes.error) {
-          data = fallbackRes.data;
-          error = null;
+      // Jika gagal dan input bukan email, coba fallback tanpa spasi
+      if (error && !input.includes('@')) {
+        const sanitizedInput = input.replace(/\s+/g, '').toLowerCase();
+        const fallbackEmail = `${sanitizedInput}@gmail.com`;
+
+        if (targetEmail !== fallbackEmail) {
+          const fallbackRes = await supabase.auth.signInWithPassword({
+            email: fallbackEmail,
+            password,
+          });
+          if (!fallbackRes.error) {
+            data = fallbackRes.data;
+            error = null;
+          }
         }
       }
 
@@ -121,6 +126,8 @@ export default function LoginPage() {
         throw new Error(
           error.message === 'Invalid login credentials'
             ? 'NIP / Username / Email atau kata sandi salah. Silakan periksa kembali.'
+            : error.message === 'Email not confirmed'
+            ? 'Email akun belum dikonfirmasi. Silakan hubungi Administrator untuk memverifikasi akun Anda.'
             : error.message
         );
       }
