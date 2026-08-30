@@ -69,7 +69,12 @@ export async function POST(req: NextRequest) {
 
     // 3. Jika Service Role Key tersedia, periksa & bersihkan user yang dihapus Admin dari auth.users
     if (serviceRoleKey) {
-      const adminClient = createClient(supabaseUrl, serviceRoleKey);
+      const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      });
       try {
         const { data: userData } = await (adminClient as any).auth.admin.listUsers();
         if (userData?.users) {

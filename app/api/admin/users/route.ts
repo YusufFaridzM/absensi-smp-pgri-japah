@@ -36,25 +36,40 @@ export async function POST(req: NextRequest) {
 
     // 1. Buat User di Supabase Auth
     const authClient = serviceRoleKey
-      ? createClient(supabaseUrl, serviceRoleKey)
+      ? createClient(supabaseUrl, serviceRoleKey, {
+          auth: {
+            autoRefreshToken: false,
+            persistSession: false,
+          },
+        })
       : createClient(supabaseUrl, supabaseAnonKey);
 
     let createdUserId: string | null = null;
 
     if (serviceRoleKey) {
-      const { data, error } = await (authClient as any).auth.admin.createUser({
-        email: cleanEmail,
-        password: password,
-        email_confirm: true,
-        user_metadata: {
-          username: username.trim(),
-          full_name: nama.trim(),
-          role: role,
-        },
-      });
+      try {
+        const { data, error } = await (authClient as any).auth.admin.createUser({
+          email: cleanEmail,
+          password: password,
+          email_confirm: true,
+          user_metadata: {
+            username: username.trim(),
+            full_name: nama.trim(),
+            role: role,
+          },
+        });
 
-      if (error) throw error;
-      createdUserId = data.user?.id || null;
+        if (error) throw error;
+        createdUserId = data.user?.id || null;
+      } catch (adminErr: any) {
+        console.warn('Admin createUser error:', adminErr);
+        if (adminErr?.message?.includes('Invalid API key') || adminErr?.message?.includes('JWT')) {
+          throw new Error(
+            'Kunci SUPABASE_SERVICE_ROLE_KEY tidak valid. Pastikan Anda menyalin kunci service_role (JWT yang berawalan eyJ...) dari Supabase Settings > JWT Keys / API Keys.'
+          );
+        }
+        throw adminErr;
+      }
     } else {
       const { data, error } = await authClient.auth.signUp({
         email: cleanEmail,
