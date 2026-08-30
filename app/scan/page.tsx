@@ -167,7 +167,7 @@ export default function ScanPage() {
           </div>
         </div>
 
-        {user.role !== 'kepala_sekolah' && (
+        {user.role !== 'admin' && (
           <Link
             href="/scan-guru"
             className="relative z-10 px-3 py-1.5 rounded-xl bg-blue-600/30 hover:bg-blue-600/50 border border-blue-400/30 text-blue-200 text-[11px] font-extrabold transition flex items-center gap-1"

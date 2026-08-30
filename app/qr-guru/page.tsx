@@ -118,7 +118,7 @@ export default function QrGuruPage() {
         router.replace('/login');
         return;
       }
-      if (session.role !== 'kepala_sekolah') {
+      if (session.role !== 'admin') {
         router.replace('/dashboard');
         return;
       }
@@ -268,7 +268,7 @@ export default function QrGuruPage() {
               SMP PGRI JAPAH
             </h1>
             <p className="text-xs text-indigo-100 font-medium tracking-wide">
-              Pusat QR Code Absensi Guru
+              Pusat QR Code Absensi Guru, Wali Kelas & Kepala Sekolah
             </p>
           </div>
         </div>

@@ -40,7 +40,7 @@ export default function BottomNav() {
     if (role === 'kepala_sekolah') {
       return [
         { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-        { label: 'QR Guru', href: '/qr-guru', icon: QrCode },
+        { label: 'Absen Guru', href: '/scan-guru', icon: UserCheck },
         { label: 'Data Murid', href: '/siswa', icon: Users },
         { label: 'Rekap', href: '/rekap', icon: FileSpreadsheet },
         { label: 'Pengaturan', href: '/pengaturan', icon: Settings },
@@ -72,6 +72,7 @@ export default function BottomNav() {
     // Role admin / default
     return [
       { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+      { label: 'QR Presensi', href: '/qr-guru', icon: QrCode },
       { label: 'Kelola Guru', href: '/guru', icon: Users2 },
       { label: 'Data Murid', href: '/siswa', icon: Users },
       { label: 'Pengaturan', href: '/pengaturan', icon: Settings },

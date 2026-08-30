@@ -72,8 +72,8 @@ export default function DashboardPage() {
 
       const today = getTodayDateString();
 
-      // Cek status presensi guru jika bukan kepala sekolah & bukan admin
-      if (session.role !== 'kepala_sekolah' && session.role !== 'admin') {
+      // Cek status presensi guru jika bukan admin
+      if (session.role !== 'admin') {
         const tAtt = await dbRepository.getTeacherTodayAttendance(session.id);
         setTeacherAttendance(tAtt);
       }
@@ -218,8 +218,8 @@ export default function DashboardPage() {
         <AttendanceChart summary={summary} />
       )}
 
-      {/* 3. STATUS PRESENSI GURU MANDIRI (Bagi Guru & Wali Kelas) */}
-      {user.role !== 'kepala_sekolah' && user.role !== 'admin' && (
+      {/* 3. STATUS PRESENSI GURU MANDIRI (Bagi Guru, Wali Kelas, & Kepala Sekolah) */}
+      {user.role !== 'admin' && (
         <div className="mb-4 bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
@@ -264,8 +264,8 @@ export default function DashboardPage() {
         </h3>
 
         <div className="grid grid-cols-2 gap-2.5">
-          {/* Kepala Sekolah: Layar QR Guru */}
-          {user.role === 'kepala_sekolah' && (
+          {/* Admin: Layar QR Presensi Guru */}
+          {user.role === 'admin' && (
             <Link
               href="/qr-guru"
               className="bg-white hover:bg-indigo-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
@@ -275,15 +275,33 @@ export default function DashboardPage() {
               </div>
               <div>
                 <span className="text-xs font-extrabold text-slate-900 block leading-tight">
-                  Layar QR Guru
+                  Layar QR Presensi
                 </span>
-                <span className="text-[10px] text-indigo-600 font-bold">Pusat Absen KS</span>
+                <span className="text-[10px] text-indigo-600 font-bold">Pusat Absen Admin</span>
               </div>
             </Link>
           )}
 
-          {/* Guru & Wali Kelas: Scan QR Siswa */}
-          {(user.role === 'guru' || user.role === 'wali_kelas') && (
+          {/* Kepala Sekolah, Guru & Wali Kelas: Absen Kamera Guru */}
+          {(user.role === 'kepala_sekolah' || user.role === 'guru' || user.role === 'wali_kelas') && (
+            <Link
+              href="/scan-guru"
+              className="bg-white hover:bg-emerald-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 group-hover:scale-110 transition">
+                <UserCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-xs font-extrabold text-slate-900 block leading-tight">
+                  Absen Kamera Guru
+                </span>
+                <span className="text-[10px] text-emerald-600 font-bold">Presensi Mandiri</span>
+              </div>
+            </Link>
+          )}
+
+          {/* Guru, Wali Kelas & Kepala Sekolah: Scan QR Siswa */}
+          {(user.role === 'guru' || user.role === 'wali_kelas' || user.role === 'kepala_sekolah') && (
             <Link
               href="/scan"
               className="bg-white hover:bg-blue-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"

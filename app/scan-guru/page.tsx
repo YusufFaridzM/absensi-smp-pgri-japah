@@ -98,7 +98,7 @@ export default function ScanGuruPage() {
 
     // 3. QR tidak dikenali
     setToastMsg({
-      message: 'Format QR Code tidak dikenali. Pastikan Anda memindai QR Code di layar Kepala Sekolah.',
+      message: 'Format QR Code tidak dikenali. Pastikan Anda memindai QR Code di layar Admin.',
       type: 'error',
     });
   };
@@ -131,10 +131,10 @@ export default function ScanGuruPage() {
           </Link>
           <div>
             <h1 className="text-base font-extrabold text-white leading-tight">
-              Presensi Mandiri Guru
+              Presensi Kamera Guru & Staff
             </h1>
             <p className="text-xs text-blue-200/80 font-medium mt-0.5">
-              Scan QR Code di Layar Kepala Sekolah
+              Scan QR Code di Layar Admin
             </p>
           </div>
         </div>
@@ -153,7 +153,7 @@ export default function ScanGuruPage() {
           </div>
           <div className="text-right">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-              Nama Guru
+              Nama Pengguna
             </span>
             <span className="text-xs font-black text-indigo-600">
               {user.nama}
@@ -186,7 +186,7 @@ export default function ScanGuruPage() {
                 Belum Melakukan Presensi
               </h4>
               <p className="text-[11px] text-amber-700 font-medium mt-0.5">
-                Silakan scan QR dinamis di layar Kepala Sekolah.
+                Silakan scan QR dinamis di layar Admin.
               </p>
             </div>
           </div>
@@ -203,7 +203,7 @@ export default function ScanGuruPage() {
             Presensi Berhasil Dicatat!
           </h3>
           <p className="text-xs text-indigo-100 mt-1">
-            Terima kasih, Bapak/Ibu <span className="font-bold">{user.nama}</span>. Selamat beraktivitas mengajar!
+            Terima kasih, Bapak/Ibu <span className="font-bold">{user.nama}</span>. Selamat beraktivitas!
           </p>
           <div className="mt-4 inline-block bg-white/15 backdrop-blur-sm px-4 py-1.5 rounded-full text-xs font-extrabold">
             Waktu Presensi: {successTime} WIB
@@ -215,18 +215,18 @@ export default function ScanGuruPage() {
       <div className="space-y-4">
         <QrScannerModal
           onScanSuccess={handleScanSuccess}
-          title="Scan QR Kepala Sekolah"
-          helperText="Arahkan kamera utama ke QR Code di layar Kepala Sekolah"
+          title="Scan QR Admin"
+          helperText="Arahkan kamera utama ke QR Code di layar Admin"
         />
 
         {/* Panduan Pemakaian */}
         <div className="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-4 text-xs text-indigo-950 leading-relaxed space-y-1.5">
           <div className="flex items-center gap-1.5 font-extrabold text-indigo-900">
             <ShieldCheck className="w-4 h-4 text-indigo-600" />
-            <span>Petunjuk Presensi Guru:</span>
+            <span>Petunjuk Presensi Guru, Wali Kelas & Kepala Sekolah:</span>
           </div>
           <ul className="list-disc pl-4 space-y-1 text-indigo-800 text-[11px]">
-            <li>Scan QR Code yang sedang tayang di layar/tablet Kepala Sekolah.</li>
+            <li>Scan QR Code yang sedang tayang di layar/tablet Admin.</li>
             <li>QR Code diperbarui secara otomatis setiap 45 detik demi keamanan.</li>
             <li>
               Jika ingin mengabsen murid, gunakan menu{' '}
