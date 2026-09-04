@@ -31,14 +31,21 @@ export default function AttendanceGauge({ summary }: AttendanceGaugeProps) {
   const sakitLength = sakitRatio * circumference;
   const alpaLength = alpaRatio * circumference;
 
+  const isResetDay = hadir === 0 && izin === 0 && sakit === 0 && alpa === 0;
+
   return (
     <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm relative overflow-hidden">
       <div className="flex items-center justify-between mb-2">
         <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">
           Attendance Progress
         </h3>
-        <span className="text-[11px] font-bold text-slate-400 bg-slate-100 px-2.5 py-0.5 rounded-full">
-          Hari Ini
+        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1.5 ${
+          !isResetDay
+            ? 'text-emerald-700 bg-emerald-50 border border-emerald-200/60'
+            : 'text-slate-500 bg-slate-100 border border-slate-200/60'
+        }`}>
+          <span className={`w-1.5 h-1.5 rounded-full ${!isResetDay ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+          <span>{!isResetDay ? 'Hari Ini' : 'Hari Ini (Reset)'}</span>
         </span>
       </div>
 

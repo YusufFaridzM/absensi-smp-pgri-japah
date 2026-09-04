@@ -40,7 +40,7 @@ export default function PengaturanPage() {
         router.replace('/login');
         return;
       }
-      if (session.role !== 'admin' && session.role !== 'kepala_sekolah') {
+      if (session.role !== 'admin') {
         router.replace('/dashboard');
         return;
       }

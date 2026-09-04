@@ -47,6 +47,22 @@ export default function Header({ user, title, subtitle }: HeaderProps) {
         {user && (
           <div className="relative z-10 flex items-center gap-2">
             <button
+              onClick={() => router.push('/profile')}
+              title="Lihat Profil"
+              className="w-10 h-10 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 overflow-hidden flex items-center justify-center transition cursor-pointer"
+            >
+              {user.fotoUrl ? (
+                <img
+                  src={user.fotoUrl}
+                  alt={user.nama}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-xs font-black text-white">{user.nama.charAt(0)}</span>
+              )}
+            </button>
+
+            <button
               onClick={handleLogout}
               title="Keluar Akun"
               className="w-10 h-10 rounded-2xl bg-white/10 hover:bg-rose-500/20 text-slate-300 hover:text-rose-400 border border-white/10 hover:border-rose-500/30 flex items-center justify-center transition cursor-pointer"

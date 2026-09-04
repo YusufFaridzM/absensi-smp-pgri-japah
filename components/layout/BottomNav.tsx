@@ -40,10 +40,9 @@ export default function BottomNav() {
     if (role === 'kepala_sekolah') {
       return [
         { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-        { label: 'Absen Guru', href: '/scan-guru', icon: UserCheck },
+        { label: 'Presensi', href: '/scan-guru', icon: UserCheck },
         { label: 'Data Murid', href: '/siswa', icon: Users },
         { label: 'Rekap', href: '/rekap', icon: FileSpreadsheet },
-        { label: 'Pengaturan', href: '/pengaturan', icon: Settings },
         { label: 'Profil', href: '/profile', icon: UserCircle },
       ];
     }
@@ -51,9 +50,9 @@ export default function BottomNav() {
     if (role === 'guru') {
       return [
         { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-        { label: 'Absen Guru', href: '/scan-guru', icon: UserCheck },
+        { label: 'Presensi', href: '/scan-guru', icon: UserCheck },
         { label: 'Scan Siswa', href: '/scan', icon: QrCode },
-        { label: 'Riwayat', href: '/rekap', icon: FileSpreadsheet },
+        { label: 'Rekap', href: '/rekap', icon: FileSpreadsheet },
         { label: 'Profil', href: '/profile', icon: UserCircle },
       ];
     }
@@ -61,7 +60,7 @@ export default function BottomNav() {
     if (role === 'wali_kelas') {
       return [
         { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-        { label: 'Absen Guru', href: '/scan-guru', icon: UserCheck },
+        { label: 'Presensi', href: '/scan-guru', icon: UserCheck },
         { label: 'Scan Siswa', href: '/scan', icon: QrCode },
         { label: 'Data Murid', href: '/siswa', icon: Users },
         { label: 'Rekap', href: '/rekap', icon: FileSpreadsheet },
@@ -75,6 +74,7 @@ export default function BottomNav() {
       { label: 'QR Presensi', href: '/qr-guru', icon: QrCode },
       { label: 'Kelola Guru', href: '/guru', icon: Users2 },
       { label: 'Data Murid', href: '/siswa', icon: Users },
+      { label: 'Rekap', href: '/rekap', icon: FileSpreadsheet },
       { label: 'Pengaturan', href: '/pengaturan', icon: Settings },
       { label: 'Profil', href: '/profile', icon: UserCircle },
     ];

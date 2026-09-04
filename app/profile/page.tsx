@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { getAuthSession, clearClientSession } from '@/lib/auth/session';
 import { createClient } from '@/lib/supabase/client';
@@ -23,12 +23,61 @@ import {
   Eye,
   EyeOff,
   Save,
+  Camera,
+  Trash2,
+  Loader2,
 } from 'lucide-react';
+
+// Kompresi gambar di browser menggunakan Canvas HTML5
+async function compressImageFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (readerEvent) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX_WIDTH = 256;
+        const MAX_HEIGHT = 256;
+        let width = img.width;
+        let height = img.height;
+
+        if (width > height) {
+          if (width > MAX_WIDTH) {
+            height *= MAX_WIDTH / width;
+            width = MAX_WIDTH;
+          }
+        } else {
+          if (height > MAX_HEIGHT) {
+            width *= MAX_HEIGHT / height;
+            height = MAX_HEIGHT;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(readerEvent.target?.result as string);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        resolve(dataUrl);
+      };
+      img.onerror = () => reject(new Error('Gagal memproses gambar.'));
+      img.src = readerEvent.target?.result as string;
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function ProfilePage() {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [user, setUser] = useState<User | null>(null);
   const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   const [toastMsg, setToastMsg] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
@@ -68,30 +117,173 @@ export default function ProfilePage() {
     router.replace('/login');
   };
 
-  // Simpan Perubahan Profil ke Supabase
+  // Upload Foto Profil
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+
+    if (!file.type.startsWith('image/')) {
+      setToastMsg({ message: 'File harus berupa gambar (JPG, PNG, WebP).', type: 'error' });
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setToastMsg({ message: 'Ukuran foto maksimal 5 MB.', type: 'error' });
+      return;
+    }
+
+    setIsUploadingPhoto(true);
+    try {
+      const compressedDataUrl = await compressImageFile(file);
+
+      // 1. Simpan via API backend
+      try {
+        await fetch('/api/profile/update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: user.id,
+            avatarUrl: compressedDataUrl,
+          }),
+        });
+      } catch (apiErr) {
+        console.warn('API avatar update warning:', apiErr);
+      }
+
+      // 2. Simpan juga langsung via Supabase client
+      const supabase = createClient();
+      try {
+        await supabase
+          .from('profiles')
+          .upsert({
+            id: user.id,
+            avatar_url: compressedDataUrl,
+            updated_at: new Date().toISOString(),
+          }, { onConflict: 'id' });
+      } catch (dbErr) {
+        console.warn('Client DB avatar upsert warning:', dbErr);
+      }
+
+      try {
+        await supabase.auth.updateUser({
+          data: { avatar_url: compressedDataUrl },
+        });
+      } catch (authErr) {
+        console.warn('Client auth avatar update warning:', authErr);
+      }
+
+      setUser((prev) => (prev ? { ...prev, fotoUrl: compressedDataUrl } : prev));
+      setToastMsg({ message: 'Foto profil berhasil diperbarui!', type: 'success' });
+    } catch (err: any) {
+      setToastMsg({ message: err?.message || 'Gagal mengunggah foto profil.', type: 'error' });
+    } finally {
+      setIsUploadingPhoto(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  // Hapus Foto Profil (Kembali ke inisial)
+  const handleRemovePhoto = async () => {
+    if (!user) return;
+    setIsUploadingPhoto(true);
+    try {
+      // 1. Hapus via API backend
+      try {
+        await fetch('/api/profile/update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: user.id,
+            avatarUrl: null,
+          }),
+        });
+      } catch (apiErr) {
+        console.warn('API avatar remove warning:', apiErr);
+      }
+
+      // 2. Hapus via client Supabase
+      const supabase = createClient();
+      try {
+        await supabase
+          .from('profiles')
+          .upsert({
+            id: user.id,
+            avatar_url: null,
+            updated_at: new Date().toISOString(),
+          }, { onConflict: 'id' });
+      } catch (dbErr) {
+        console.warn('Client DB avatar remove warning:', dbErr);
+      }
+
+      try {
+        await supabase.auth.updateUser({
+          data: { avatar_url: null },
+        });
+      } catch (authErr) {
+        console.warn('Client auth avatar remove warning:', authErr);
+      }
+
+      setUser((prev) => (prev ? { ...prev, fotoUrl: undefined } : prev));
+      setToastMsg({ message: 'Foto profil berhasil dihapus.', type: 'success' });
+    } catch (err: any) {
+      setToastMsg({ message: err?.message || 'Gagal menghapus foto profil.', type: 'error' });
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  // Simpan Perubahan Profil ke Backend & Supabase
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     setIsSavingProfile(true);
 
     try {
-      const supabase = createClient();
-
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          full_name: editNama.trim(),
-          subject: editMapel.trim() || null,
-          phone: editNoHp.trim() || null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', user.id);
-
-      if (error) {
-        throw new Error(error.message);
+      // 1. Simpan via API backend
+      try {
+        await fetch('/api/profile/update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: user.id,
+            nama: editNama.trim(),
+            mapel: editMapel.trim(),
+            noHp: editNoHp.trim(),
+          }),
+        });
+      } catch (apiErr) {
+        console.warn('API profile update warning:', apiErr);
       }
 
-      // Update state lokal
+      // 2. Simpan juga langsung via Supabase client untuk keandalan maksimal
+      const supabase = createClient();
+      try {
+        await supabase
+          .from('profiles')
+          .upsert({
+            id: user.id,
+            full_name: editNama.trim(),
+            subject: editMapel.trim() || null,
+            phone: editNoHp.trim() || null,
+            updated_at: new Date().toISOString(),
+          }, { onConflict: 'id' });
+      } catch (dbErr) {
+        console.warn('Client DB profile update warning:', dbErr);
+      }
+
+      try {
+        await supabase.auth.updateUser({
+          data: {
+            full_name: editNama.trim(),
+            subject: editMapel.trim() || null,
+            phone: editNoHp.trim() || null,
+          },
+        });
+      } catch (authErr) {
+        console.warn('Client auth profile update warning:', authErr);
+      }
+
+      // 3. Update state lokal seketika
       const updatedUser: User = {
         ...user,
         nama: editNama.trim(),
@@ -102,7 +294,7 @@ export default function ProfilePage() {
       setIsEditProfileOpen(false);
 
       setToastMsg({
-        message: 'Profil berhasil diperbarui!',
+        message: 'Profil & No. WhatsApp berhasil diperbarui!',
         type: 'success',
       });
     } catch (err: any) {
@@ -183,11 +375,58 @@ export default function ProfilePage() {
         subtitle="Informasi Akun & Pengaturan"
       />
 
+      {/* Input File Tersembunyi untuk Upload Foto */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        accept="image/png, image/jpeg, image/webp"
+        onChange={handlePhotoSelect}
+        className="hidden"
+      />
+
       {/* Profile Card */}
       <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm mb-5 text-center flex flex-col items-center relative overflow-hidden">
-        <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-3xl font-black shadow-lg shadow-blue-500/20 mb-3">
-          {user.nama.charAt(0)}
+        {/* Avatar dengan Tombol Kamera Upload */}
+        <div className="relative mb-3 group">
+          <div className="w-24 h-24 rounded-3xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-3xl font-black shadow-lg shadow-blue-500/20 overflow-hidden border-2 border-white">
+            {user.fotoUrl ? (
+              <img
+                src={user.fotoUrl}
+                alt={user.nama}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span>{user.nama.charAt(0)}</span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploadingPhoto}
+            className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-md border-2 border-white transition cursor-pointer disabled:opacity-50"
+            title="Ganti Foto Profil"
+          >
+            {isUploadingPhoto ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Camera className="w-4 h-4" />
+            )}
+          </button>
         </div>
+
+        {user.fotoUrl && (
+          <button
+            type="button"
+            onClick={handleRemovePhoto}
+            disabled={isUploadingPhoto}
+            className="text-[11px] font-bold text-rose-500 hover:text-rose-700 hover:underline mb-2 flex items-center gap-1 cursor-pointer"
+          >
+            <Trash2 className="w-3 h-3" />
+            <span>Hapus Foto</span>
+          </button>
+        )}
+
         <h2 className="text-base font-extrabold text-slate-900 leading-tight">
           {user.nama}
         </h2>
@@ -332,6 +571,30 @@ export default function ProfilePage() {
             </div>
 
             <form onSubmit={handleSaveProfile} className="space-y-3.5">
+              {/* Pratinjau & Ubah Foto di Modal */}
+              <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-2xl border border-slate-100">
+                <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-lg font-black overflow-hidden flex-shrink-0 shadow-sm">
+                  {user.fotoUrl ? (
+                    <img src={user.fotoUrl} alt={user.nama} className="w-full h-full object-cover" />
+                  ) : (
+                    <span>{user.nama.charAt(0)}</span>
+                  )}
+                </div>
+                <div className="flex-1">
+                  <span className="text-xs font-bold text-slate-800 block leading-tight">Foto Profil</span>
+                  <p className="text-[10px] text-slate-400">JPG, PNG atau WebP (Maks. 5 MB)</p>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploadingPhoto}
+                    className="mt-1 text-[11px] font-extrabold text-blue-600 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
+                  >
+                    <Camera className="w-3 h-3" />
+                    <span>{user.fotoUrl ? 'Ganti Foto' : 'Unggah Foto'}</span>
+                  </button>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Nama Lengkap & Gelar

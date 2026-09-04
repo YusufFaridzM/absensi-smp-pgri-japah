@@ -9,6 +9,7 @@ export interface User {
   role: UserRole;
   kelasWali?: string; // e.g. "7", "8", "9", "7A", "8B", etc.
   isAdmin: boolean;
+  fotoUrl?: string;
   createdAt: string;
 }
 
@@ -43,6 +44,7 @@ export interface AttendanceSummary {
   totalIzin: number;
   totalSakit: number;
   totalAlpa: number;
+  totalBelumAbsen?: number;
   persentaseKehadiran: number;
 }
 

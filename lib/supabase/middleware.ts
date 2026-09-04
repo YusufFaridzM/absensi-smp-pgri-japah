@@ -12,7 +12,7 @@ export async function updateSession(request: NextRequest) {
   const isPublicAsset =
     path.startsWith('/_next') ||
     path.startsWith('/icons') ||
-    path.startsWith('/api/auth') ||
+    path.startsWith('/api') ||
     path === '/manifest.json' ||
     path === '/manifest.webmanifest' ||
     path === '/sw.js' ||
@@ -68,8 +68,8 @@ export async function updateSession(request: NextRequest) {
   if (user) {
     const role = user.user_metadata?.role as string;
 
-    // Rute /cetak-qr HANYA UNTUK ROLE ADMIN
-    if (path.startsWith('/cetak-qr') && role !== 'admin') {
+    // Rute /cetak-qr dan /pengaturan HANYA UNTUK ROLE ADMIN
+    if ((path.startsWith('/cetak-qr') || path.startsWith('/pengaturan')) && role !== 'admin') {
       return NextResponse.redirect(new URL('/dashboard', request.url));
     }
 

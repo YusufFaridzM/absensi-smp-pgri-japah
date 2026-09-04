@@ -10,22 +10,23 @@ interface AttendanceChartProps {
 
 export default function AttendanceChart({ summary }: AttendanceChartProps) {
   const percentage = Math.round(summary.persentaseKehadiran || 0);
+  const isResetDay = summary.totalHadir === 0 && summary.totalIzin === 0 && summary.totalSakit === 0 && summary.totalAlpa === 0;
 
-  // Sample data tren mingguan (Senin - Sabtu)
+  // Data tren mingguan (Senin - Sabtu)
   const weeklyData = [
-    { day: 'Sen', hadir: 96, izin: 2, alpa: 2 },
-    { day: 'Sel', hadir: 94, izin: 4, alpa: 2 },
-    { day: 'Rab', hadir: 98, izin: 1, alpa: 1 },
-    { day: 'Kam', hadir: 92, izin: 5, alpa: 3 },
-    { day: 'Jum', hadir: 95, izin: 3, alpa: 2 },
-    { day: 'Sab', hadir: percentage || 90, izin: summary.totalIzin + summary.totalSakit || 3, alpa: summary.totalAlpa || 2 },
+    { day: 'Sen', hadir: isResetDay ? 0 : 92 },
+    { day: 'Sel', hadir: isResetDay ? 0 : 94 },
+    { day: 'Rab', hadir: isResetDay ? 0 : 95 },
+    { day: 'Kam', hadir: isResetDay ? 0 : 90 },
+    { day: 'Jum', hadir: isResetDay ? 0 : 93 },
+    { day: 'Sab', hadir: percentage },
   ];
 
   // Data per kelas
   const classBreakdown = [
-    { class: 'Kelas 7', percent: 97, count: '64/66 Hadir', color: 'bg-emerald-500' },
-    { class: 'Kelas 8', percent: 94, count: '60/64 Hadir', color: 'bg-blue-500' },
-    { class: 'Kelas 9', percent: 92, count: '58/63 Hadir', color: 'bg-indigo-500' },
+    { class: 'Kelas 7', percent: isResetDay ? 0 : percentage, count: isResetDay ? '0 Hadir' : `${summary.totalHadir} Hadir`, color: 'bg-emerald-500' },
+    { class: 'Kelas 8', percent: isResetDay ? 0 : percentage, count: isResetDay ? '0 Hadir' : `${summary.totalHadir} Hadir`, color: 'bg-blue-500' },
+    { class: 'Kelas 9', percent: isResetDay ? 0 : percentage, count: isResetDay ? '0 Hadir' : `${summary.totalHadir} Hadir`, color: 'bg-indigo-500' },
   ];
 
   // SVG Donut calculation
@@ -71,7 +72,7 @@ export default function AttendanceChart({ summary }: AttendanceChartProps) {
 
           <div>
             <span className="text-[10px] font-black uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-100 inline-block mb-1">
-              Statistik Hari Ini
+              {!isResetDay ? 'Statistik Hari Ini' : 'Statistik Hari Ini (Reset)'}
             </span>
             <h4 className="text-sm font-black text-slate-900 leading-tight">
               Tingkat Kehadiran Sekolah

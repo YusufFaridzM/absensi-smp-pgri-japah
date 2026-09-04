@@ -35,9 +35,10 @@ export async function getAuthSession(): Promise<User | null> {
       nama: profile?.full_name || metadata.full_name || 'Pengguna',
       role: role,
       mapel: profile?.subject || metadata.subject,
-      noHp: profile?.phone || metadata.phone,
+      noHp: profile?.phone || metadata.phone || '',
       kelasWali: profile?.homeroom_class || metadata.homeroom_class,
       isAdmin: role === 'admin',
+      fotoUrl: profile?.avatar_url || metadata.avatar_url || undefined,
       createdAt: profile?.created_at || session.user.created_at,
     };
   } catch (e) {

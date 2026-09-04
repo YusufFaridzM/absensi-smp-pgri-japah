@@ -171,8 +171,8 @@ export default function RekapPage() {
     );
   }
 
-  const isKepsek = user.role === 'kepala_sekolah';
-  const currentTab = isKepsek ? activeTab : 'siswa';
+  const isAdmin = user.role === 'admin';
+  const currentTab = isAdmin ? activeTab : 'siswa';
 
   return (
     <div className="py-4 px-4 max-w-md md:max-w-2xl mx-auto animate-fade-in pb-24">
@@ -182,8 +182,8 @@ export default function RekapPage() {
         subtitle="Laporan & Riwayat Kehadiran Sekolah"
       />
 
-      {/* Tab Switcher: Presensi Siswa vs Presensi Guru (Khusus Kepala Sekolah) */}
-      {user.role === 'kepala_sekolah' && (
+      {/* Tab Switcher: Presensi Siswa vs Presensi Guru & Staf (Khusus Role Admin) */}
+      {isAdmin && (
         <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm mb-4">
           <button
             type="button"

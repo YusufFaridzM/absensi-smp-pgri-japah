@@ -5,7 +5,13 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getAuthSession } from '@/lib/auth/session';
 import { dbRepository } from '@/lib/database/repository';
-import { User, AttendanceSummary, AttendanceRecord } from '@/types';
+import {
+  User,
+  AttendanceSummary,
+  AttendanceRecord,
+  TeacherAttendanceRecord,
+  TeacherAttendanceSummary,
+} from '@/types';
 import AttendanceGauge from '@/components/dashboard/AttendanceGauge';
 import AttendanceChart from '@/components/dashboard/AttendanceChart';
 import {
@@ -43,6 +49,11 @@ export default function DashboardPage() {
     time?: string;
     status?: string;
   } | null>(null);
+
+  // Transparansi Presensi (Guru, Wali Kelas, Kepala Sekolah)
+  const [transparencyTab, setTransparencyTab] = useState<'guru' | 'siswa'>('guru');
+  const [teacherSummary, setTeacherSummary] = useState<TeacherAttendanceSummary | null>(null);
+  const [recentTeachers, setRecentTeachers] = useState<TeacherAttendanceRecord[]>([]);
 
   // Live Digital Clock
   const [currentTimeStr, setCurrentTimeStr] = useState<string>('');
@@ -104,6 +115,12 @@ export default function DashboardPage() {
       });
       // Ambil 5 aktivitas terbaru
       setRecentRecords(records.slice(0, 5));
+
+      // Ambil data transparansi presensi guru & staf
+      const guruData = await dbRepository.getAllTeacherAttendance({ tanggal: date });
+      const guruSum = await dbRepository.getTeacherSummary(date);
+      setRecentTeachers(guruData);
+      setTeacherSummary(guruSum);
     } catch (e) {
       console.error('Error loading attendance data:', e);
     }
@@ -144,13 +161,21 @@ export default function DashboardPage() {
 
         <div className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            {/* School Crest / Badge */}
-            <div className="w-12 h-12 rounded-2xl bg-white/95 p-1 border border-amber-400/30 flex items-center justify-center shadow-md flex-shrink-0">
-              <img
-                src="/icons/logo.png"
-                alt="Logo SMP PGRI 1 Japah"
-                className="w-full h-full object-contain"
-              />
+            {/* School Crest / User Avatar */}
+            <div className="w-12 h-12 rounded-2xl bg-white/95 p-1 border border-amber-400/30 flex items-center justify-center shadow-md flex-shrink-0 overflow-hidden">
+              {user.fotoUrl ? (
+                <img
+                  src={user.fotoUrl}
+                  alt={user.nama}
+                  className="w-full h-full object-cover rounded-xl"
+                />
+              ) : (
+                <img
+                  src="/icons/logo.png"
+                  alt="Logo SMP PGRI 1 Japah"
+                  className="w-full h-full object-contain"
+                />
+              )}
             </div>
 
             <div>
@@ -372,7 +397,180 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* 5. LIVE STUDENT CHECK-IN FEED (Option B Live List) */}
+      {/* 5. PAPAN TRANSPARANSI PRESENSI SEKOLAH (Khusus Guru, Wali Kelas, dan Kepala Sekolah) */}
+      {user.role !== 'admin' && (
+        <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm mb-4 animate-fade-in">
+          <div className="flex items-center justify-between mb-3.5 pb-2.5 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse" />
+              <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                Papan Transparansi Presensi
+              </h3>
+            </div>
+            <Link
+              href="/rekap"
+              className="text-[11px] font-bold text-indigo-600 hover:underline flex items-center gap-0.5"
+            >
+              Buka Rekap
+              <ChevronRight className="w-3 h-3" />
+            </Link>
+          </div>
+
+          {/* Toggle Tab Transparansi: Rekan Guru & Staf vs Presensi Siswa */}
+          <div className="flex bg-slate-100 p-1 rounded-2xl mb-3.5">
+            <button
+              type="button"
+              onClick={() => setTransparencyTab('guru')}
+              className={`flex-1 py-2 px-2.5 rounded-xl font-black text-xs transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                transparencyTab === 'guru'
+                  ? 'bg-white text-indigo-950 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <UserCheck className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Transparansi Guru & Staf</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTransparencyTab('siswa')}
+              className={`flex-1 py-2 px-2.5 rounded-xl font-black text-xs transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                transparencyTab === 'siswa'
+                  ? 'bg-white text-indigo-950 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5 text-blue-600" />
+              <span>Transparansi Siswa</span>
+            </button>
+          </div>
+
+          {/* Konten Tab 1: Transparansi Guru & Staf */}
+          {transparencyTab === 'guru' && (
+            <div className="space-y-3">
+              {/* Stat Chips Guru */}
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-100">
+                  <span className="text-[10px] font-bold text-emerald-700 block">Hadir</span>
+                  <span className="text-sm font-black text-emerald-900">
+                    {teacherSummary?.totalHadir || 0}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-2xl bg-blue-50 border border-blue-100">
+                  <span className="text-[10px] font-bold text-blue-700 block">Izin</span>
+                  <span className="text-sm font-black text-blue-900">
+                    {teacherSummary?.totalIzin || 0}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-2xl bg-amber-50 border border-amber-100">
+                  <span className="text-[10px] font-bold text-amber-700 block">Sakit</span>
+                  <span className="text-sm font-black text-amber-900">
+                    {teacherSummary?.totalSakit || 0}
+                  </span>
+                </div>
+              </div>
+
+              {/* Daftar Presensi Rekan Guru Hari Ini */}
+              {recentTeachers.length === 0 ? (
+                <div className="text-center py-4 text-xs font-semibold text-slate-400">
+                  Belum ada presensi guru & staf tercatat hari ini.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {recentTeachers.slice(0, 6).map((teacher) => (
+                    <div
+                      key={teacher.id || teacher.userId}
+                      className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 border border-slate-100"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center">
+                          {teacher.nama.charAt(0)}
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-black text-slate-900 leading-tight">
+                            {teacher.nama}
+                          </h4>
+                          <span className="text-[10px] text-slate-500 font-medium">
+                            {teacher.role === 'kepala_sekolah'
+                              ? 'Kepala Sekolah'
+                              : teacher.role === 'wali_kelas'
+                              ? 'Wali Kelas'
+                              : 'Guru Mapel'}
+                            {teacher.keterangan ? ` • "${teacher.keterangan}"` : ''}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
+                            teacher.status === 'HADIR'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : teacher.status === 'IZIN'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {teacher.status}
+                        </span>
+                        <span className="text-[10px] font-mono font-bold text-slate-500">
+                          {teacher.waktu?.slice(0, 5)} WIB
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Konten Tab 2: Transparansi Siswa */}
+          {transparencyTab === 'siswa' && (
+            <div className="space-y-3">
+              {/* Stat Chips Siswa */}
+              <div className="grid grid-cols-4 gap-1.5 text-center">
+                <div className="p-2 rounded-2xl bg-emerald-50 border border-emerald-100">
+                  <span className="text-[9px] font-bold text-emerald-700 block">Hadir</span>
+                  <span className="text-xs font-black text-emerald-900">
+                    {summary?.totalHadir || 0}
+                  </span>
+                </div>
+                <div className="p-2 rounded-2xl bg-blue-50 border border-blue-100">
+                  <span className="text-[9px] font-bold text-blue-700 block">Izin</span>
+                  <span className="text-xs font-black text-blue-900">
+                    {summary?.totalIzin || 0}
+                  </span>
+                </div>
+                <div className="p-2 rounded-2xl bg-amber-50 border border-amber-100">
+                  <span className="text-[9px] font-bold text-amber-700 block">Sakit</span>
+                  <span className="text-xs font-black text-amber-900">
+                    {summary?.totalSakit || 0}
+                  </span>
+                </div>
+                <div className="p-2 rounded-2xl bg-rose-50 border border-rose-100">
+                  <span className="text-[9px] font-bold text-rose-700 block">Alpa</span>
+                  <span className="text-xs font-black text-rose-900">
+                    {summary?.totalAlpa || 0}
+                  </span>
+                </div>
+              </div>
+
+              {/* Catatan Transparansi Murid */}
+              <div className="p-3 bg-blue-50/60 border border-blue-100/80 rounded-2xl text-[11px] text-blue-950 font-medium flex items-center justify-between">
+                <span>
+                  Persentase Kehadiran Siswa Hari Ini:{' '}
+                  <strong className="text-blue-700 font-extrabold">{summary?.persentaseKehadiran || 0}%</strong>
+                </span>
+                <Link href="/rekap" className="font-extrabold text-blue-600 hover:underline">
+                  Rincian Kelas →
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 6. LIVE STUDENT CHECK-IN FEED (Option B Live List) */}
       <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm mb-4">
         <div className="flex items-center justify-between mb-3.5">
           <div className="flex items-center gap-2">

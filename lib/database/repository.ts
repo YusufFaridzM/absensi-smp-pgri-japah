@@ -166,7 +166,7 @@ export const dbRepository = {
     return { valid: true };
   },
 
-  async getTeacherTodayAttendance(userId: string): Promise<{ recorded: boolean; time?: string; status?: string } | null> {
+  async getTeacherTodayAttendance(userId: string): Promise<{ recorded: boolean; time?: string; status?: string; keterangan?: string } | null> {
     const supabase = createClient();
     const dateStr = getTodayDateString();
 
@@ -183,6 +183,7 @@ export const dbRepository = {
           recorded: true,
           time: data.time,
           status: data.status,
+          keterangan: data.notes || undefined,
         };
       }
     } catch (e) {
@@ -226,7 +227,8 @@ export const dbRepository = {
           localStorage.setItem(`teacher_att_${user.id}_${dateStr}`, JSON.stringify({
             recorded: true,
             time: timeStr,
-            status: status
+            status: status,
+            keterangan: keterangan || '',
           }));
         }
         return data;
@@ -469,8 +471,7 @@ export const dbRepository = {
     });
 
     const recordedCount = totalHadir + totalIzin + totalSakit + totalAlpa;
-    const unrecorded = Math.max(0, totalSiswa - recordedCount);
-    const effectiveAlpa = totalAlpa + unrecorded;
+    const totalBelumAbsen = Math.max(0, totalSiswa - recordedCount);
 
     const persentaseKehadiran = totalSiswa > 0 ? Math.round((totalHadir / totalSiswa) * 100) : 0;
 
@@ -479,7 +480,8 @@ export const dbRepository = {
       totalHadir,
       totalIzin,
       totalSakit,
-      totalAlpa: effectiveAlpa,
+      totalAlpa, // Benar-benar mereset ke 0 di awal hari kecuali jika dicatat ALPA
+      totalBelumAbsen,
       persentaseKehadiran,
     };
   },
@@ -530,8 +532,28 @@ export const dbRepository = {
     noHp?: string;
     kelasWali?: string;
   }): Promise<boolean> {
-    const supabase = createClient();
     try {
+      if (typeof window !== 'undefined') {
+        try {
+          const res = await fetch('/api/profile/update', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userId: id,
+              nama: updateData.nama,
+              role: updateData.role,
+              mapel: updateData.mapel,
+              noHp: updateData.noHp,
+              kelasWali: updateData.kelasWali,
+            }),
+          });
+          if (res.ok) return true;
+        } catch (apiErr) {
+          console.warn('API updateUser warning:', apiErr);
+        }
+      }
+
+      const supabase = createClient();
       const payload: any = {
         updated_at: new Date().toISOString(),
       };
