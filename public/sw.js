@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smp-pgri-japah-v1';
+const CACHE_NAME = 'smp-pgri-japah-v2';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',

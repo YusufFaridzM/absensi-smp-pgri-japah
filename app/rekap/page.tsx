@@ -180,7 +180,7 @@ export default function RekapPage() {
   }
 
   const isAdmin = user.role === 'admin' || user.role === 'kepala_sekolah' || user.isAdmin;
-  const currentTab = isAdmin ? activeTab : 'siswa';
+  const currentTab = activeTab;
 
   return (
     <div className="py-4 px-4 max-w-md md:max-w-2xl mx-auto animate-fade-in pb-24">
@@ -190,36 +190,41 @@ export default function RekapPage() {
         subtitle="Laporan & Riwayat Kehadiran Sekolah"
       />
 
-      {/* Tab Switcher: Presensi Siswa vs Presensi Guru & Staf (Khusus Role Admin) */}
-      {isAdmin && (
-        <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm mb-4">
-          <button
-            type="button"
-            onClick={() => setActiveTab('siswa')}
-            className={`flex-1 py-2.5 px-3 rounded-xl font-black text-xs transition flex items-center justify-center gap-2 cursor-pointer ${
-              activeTab === 'siswa'
-                ? 'bg-[#0f172a] text-white shadow-md'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>Presensi Siswa</span>
-          </button>
+      {/* Tab Switcher: Presensi Siswa vs Presensi Guru & Staf */}
+      <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm mb-4">
+        <button
+          type="button"
+          onClick={() => setActiveTab('siswa')}
+          className={`flex-1 py-2.5 px-3 rounded-xl font-black text-xs transition flex items-center justify-center gap-2 cursor-pointer ${
+            activeTab === 'siswa'
+              ? 'bg-[#0f172a] text-white shadow-md'
+              : 'text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>Presensi Siswa</span>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('guru')}
-            className={`flex-1 py-2.5 px-3 rounded-xl font-black text-xs transition flex items-center justify-center gap-2 cursor-pointer ${
-              activeTab === 'guru'
-                ? 'bg-[#0f172a] text-white shadow-md'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <UserCheck className="w-4 h-4" />
-            <span>Presensi Guru & Staf</span>
-          </button>
-        </div>
-      )}
+        <button
+          type="button"
+          onClick={() => setActiveTab('guru')}
+          className={`flex-1 py-2.5 px-3 rounded-xl font-black text-xs transition flex items-center justify-center gap-2 cursor-pointer ${
+            activeTab === 'guru'
+              ? 'bg-[#0f172a] text-white shadow-md'
+              : 'text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <UserCheck className="w-4 h-4" />
+          <span>Presensi Guru & Staf</span>
+          {teacherRecords.length > 0 && (
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+              activeTab === 'guru' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'
+            }`}>
+              {teacherRecords.length}
+            </span>
+          )}
+        </button>
+      </div>
 
       {/* Filter Box */}
       <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-5 space-y-3">

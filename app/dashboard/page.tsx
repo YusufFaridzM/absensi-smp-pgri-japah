@@ -307,6 +307,24 @@ export default function DashboardPage() {
             </Link>
           )}
 
+          {/* Admin & Kepala Sekolah: Rekap Absen Guru (Posisi Baris Atas) */}
+          {(user.role === 'admin' || user.role === 'kepala_sekolah') && (
+            <Link
+              href="/rekap?tab=guru"
+              className="bg-white hover:bg-teal-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-teal-600 text-white flex items-center justify-center shadow-md shadow-teal-500/20 group-hover:scale-110 transition">
+                <UserCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-xs font-extrabold text-slate-900 block leading-tight">
+                  Rekap Absen Guru
+                </span>
+                <span className="text-[10px] text-teal-600 font-bold">Laporan Kehadiran Guru</span>
+              </div>
+            </Link>
+          )}
+
           {/* Kepala Sekolah, Guru & Wali Kelas: Absen Kamera Guru */}
           {(user.role === 'kepala_sekolah' || user.role === 'guru' || user.role === 'wali_kelas') && (
             <Link
@@ -325,57 +343,7 @@ export default function DashboardPage() {
             </Link>
           )}
 
-          {/* Semua Role (Termasuk Admin): Scan QR Siswa */}
-          <Link
-            href="/scan"
-            className="bg-white hover:bg-blue-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
-          >
-            <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-110 transition">
-              <QrCode className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-xs font-extrabold text-slate-900 block leading-tight">
-                Scan QR Siswa
-              </span>
-              <span className="text-[10px] text-blue-600 font-bold">Presensi Cepat</span>
-            </div>
-          </Link>
-
-          {/* Action 2: Rekapitulasi Data */}
-          <Link
-            href="/rekap"
-            className="bg-white hover:bg-purple-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
-          >
-            <div className="w-10 h-10 rounded-2xl bg-purple-600 text-white flex items-center justify-center shadow-md shadow-purple-500/20 group-hover:scale-110 transition">
-              <FileSpreadsheet className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-xs font-extrabold text-slate-900 block leading-tight">
-                Rekap Presensi
-              </span>
-              <span className="text-[10px] text-purple-600 font-bold">Laporan & CSV</span>
-            </div>
-          </Link>
-
-          {/* Action 3: Data Siswa (Jika ada akses) */}
-          {showSiswaMenu && (
-            <Link
-              href="/siswa"
-              className="bg-white hover:bg-emerald-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
-            >
-              <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 group-hover:scale-110 transition">
-                <Users className="w-5 h-5" />
-              </div>
-              <div>
-                <span className="text-xs font-extrabold text-slate-900 block leading-tight">
-                  Data Murid
-                </span>
-                <span className="text-[10px] text-emerald-600 font-bold">Kelola Siswa</span>
-              </div>
-            </Link>
-          )}
-
-          {/* Action 4: Kelola Guru (Khusus Admin) */}
+          {/* Action: Kelola Guru (Khusus Admin) */}
           {user.role === 'admin' && (
             <Link
               href="/guru"
@@ -393,23 +361,55 @@ export default function DashboardPage() {
             </Link>
           )}
 
-          {/* Action 5: Rekap Absen Guru Khusus Admin & Kepala Sekolah */}
-          {(user.role === 'admin' || user.role === 'kepala_sekolah') && (
+          {/* Action: Data Siswa (Jika ada akses) */}
+          {showSiswaMenu && (
             <Link
-              href="/rekap?tab=guru"
-              className="bg-white hover:bg-teal-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28 col-span-2 sm:col-span-1"
+              href="/siswa"
+              className="bg-white hover:bg-emerald-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
             >
-              <div className="w-10 h-10 rounded-2xl bg-teal-600 text-white flex items-center justify-center shadow-md shadow-teal-500/20 group-hover:scale-110 transition">
-                <UserCheck className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 group-hover:scale-110 transition">
+                <Users className="w-5 h-5" />
               </div>
               <div>
                 <span className="text-xs font-extrabold text-slate-900 block leading-tight">
-                  Rekap Absen Guru
+                  Data Murid
                 </span>
-                <span className="text-[10px] text-teal-600 font-bold">Laporan & Status Kehadiran</span>
+                <span className="text-[10px] text-emerald-600 font-bold">Kelola Siswa</span>
               </div>
             </Link>
           )}
+
+          {/* Action: Rekapitulasi Data Siswa */}
+          <Link
+            href="/rekap"
+            className="bg-white hover:bg-purple-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
+          >
+            <div className="w-10 h-10 rounded-2xl bg-purple-600 text-white flex items-center justify-center shadow-md shadow-purple-500/20 group-hover:scale-110 transition">
+              <FileSpreadsheet className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-xs font-extrabold text-slate-900 block leading-tight">
+                Rekap Presensi Siswa
+              </span>
+              <span className="text-[10px] text-purple-600 font-bold">Laporan & CSV Murid</span>
+            </div>
+          </Link>
+
+          {/* Semua Role (Termasuk Admin): Scan QR Siswa */}
+          <Link
+            href="/scan"
+            className="bg-white hover:bg-blue-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
+          >
+            <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-110 transition">
+              <QrCode className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-xs font-extrabold text-slate-900 block leading-tight">
+                Scan QR Siswa
+              </span>
+              <span className="text-[10px] text-blue-600 font-bold">Presensi Cepat</span>
+            </div>
+          </Link>
         </div>
       </div>
 

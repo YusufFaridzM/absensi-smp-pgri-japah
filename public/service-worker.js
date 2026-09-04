@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absensi-pgri-japah-v1.0.0';
+const CACHE_NAME = 'absensi-pgri-japah-v2.0.0';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',
