@@ -106,12 +106,13 @@ export const dbRepository = {
     siswaId: string,
     status: AttendanceRecord['status'],
     recordedBy: string, // Ini akan dilewati karena user_id diambil dari session di server, tapi fallback name
-    keterangan?: string
+    keterangan?: string,
+    targetDate?: string
   ): Promise<AttendanceRecord> {
     const supabase = createClient();
     
-    // Check if record exists today
-    const dateStr = getTodayDateString();
+    // Check if record exists today or on target date
+    const dateStr = targetDate || getTodayDateString();
     
     // Ambil User ID
     const { data: { session } } = await supabase.auth.getSession();
@@ -156,10 +157,11 @@ export const dbRepository = {
       return { valid: false, message: 'Format token QR guru tidak valid.' };
     }
 
-    // Token berlaku maksimal 3 menit untuk mencegah screenshot basi
+    // Token berlaku dengan toleransi selisih jam perangkat (30 menit)
+    // Ini mencegah penolakan jika jam laptop admin & HP guru berbeda beberapa menit
     const now = Date.now();
-    const maxAgeMs = 3 * 60 * 1000;
-    if (now - timestamp > maxAgeMs) {
+    const maxAgeMs = 30 * 60 * 1000;
+    if (Math.abs(now - timestamp) > maxAgeMs) {
       return { valid: false, message: 'Token QR guru telah kedaluwarsa. Silakan scan QR terbaru di layar.' };
     }
 

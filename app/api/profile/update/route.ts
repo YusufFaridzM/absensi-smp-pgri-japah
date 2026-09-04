@@ -82,11 +82,17 @@ export async function POST(req: NextRequest) {
     }
 
     // 3. Update metadata di Supabase Auth
-    const metadataUpdate: Record<string, any> = {};
+    // PENTING: JANGAN PERNAH menyimpan base64 gambar ke user_metadata!
+    // user_metadata dimasukkan ke dalam JWT token yang disimpan di cookie.
+    // Menyimpan base64 (20KB+) di cookie akan melampaui batas header Vercel (16KB)
+    // dan menyebabkan error fatal "494 REQUEST_HEADER_TOO_LARGE".
+    // Foto profil disimpan aman di tabel database 'profiles'.
+    const metadataUpdate: Record<string, any> = {
+      avatar_url: null, // Selalu bersihkan avatar_url dari user_metadata agar JWT & cookie tetap ringkas
+    };
     if (nama !== undefined) metadataUpdate.full_name = nama.trim();
     if (mapel !== undefined) metadataUpdate.subject = mapel.trim() || null;
     if (noHp !== undefined) metadataUpdate.phone = noHp.trim() || null;
-    if (avatarUrl !== undefined) metadataUpdate.avatar_url = avatarUrl;
     if (role !== undefined) metadataUpdate.role = role;
 
     if (serviceRoleKey) {

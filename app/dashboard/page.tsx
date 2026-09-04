@@ -289,8 +289,8 @@ export default function DashboardPage() {
         </h3>
 
         <div className="grid grid-cols-2 gap-2.5">
-          {/* Admin: Layar QR Presensi Guru */}
-          {user.role === 'admin' && (
+          {/* Admin & Kepala Sekolah: Layar QR Presensi Guru */}
+          {(user.role === 'admin' || user.role === 'kepala_sekolah') && (
             <Link
               href="/qr-guru"
               className="bg-white hover:bg-indigo-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
@@ -325,23 +325,21 @@ export default function DashboardPage() {
             </Link>
           )}
 
-          {/* Guru, Wali Kelas & Kepala Sekolah: Scan QR Siswa */}
-          {(user.role === 'guru' || user.role === 'wali_kelas' || user.role === 'kepala_sekolah') && (
-            <Link
-              href="/scan"
-              className="bg-white hover:bg-blue-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
-            >
-              <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-110 transition">
-                <QrCode className="w-5 h-5" />
-              </div>
-              <div>
-                <span className="text-xs font-extrabold text-slate-900 block leading-tight">
-                  Scan QR Siswa
-                </span>
-                <span className="text-[10px] text-blue-600 font-bold">Presensi Cepat</span>
-              </div>
-            </Link>
-          )}
+          {/* Semua Role (Termasuk Admin): Scan QR Siswa */}
+          <Link
+            href="/scan"
+            className="bg-white hover:bg-blue-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
+          >
+            <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-110 transition">
+              <QrCode className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-xs font-extrabold text-slate-900 block leading-tight">
+                Scan QR Siswa
+              </span>
+              <span className="text-[10px] text-blue-600 font-bold">Presensi Cepat</span>
+            </div>
+          </Link>
 
           {/* Action 2: Rekapitulasi Data */}
           <Link
@@ -394,27 +392,44 @@ export default function DashboardPage() {
               </div>
             </Link>
           )}
+
+          {/* Action 5: Rekap Absen Guru Khusus Admin & Kepala Sekolah */}
+          {(user.role === 'admin' || user.role === 'kepala_sekolah') && (
+            <Link
+              href="/rekap?tab=guru"
+              className="bg-white hover:bg-teal-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28 col-span-2 sm:col-span-1"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-teal-600 text-white flex items-center justify-center shadow-md shadow-teal-500/20 group-hover:scale-110 transition">
+                <UserCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-xs font-extrabold text-slate-900 block leading-tight">
+                  Rekap Absen Guru
+                </span>
+                <span className="text-[10px] text-teal-600 font-bold">Laporan & Status Kehadiran</span>
+              </div>
+            </Link>
+          )}
         </div>
       </div>
 
-      {/* 5. PAPAN TRANSPARANSI PRESENSI SEKOLAH (Khusus Guru, Wali Kelas, dan Kepala Sekolah) */}
-      {user.role !== 'admin' && (
-        <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm mb-4 animate-fade-in">
-          <div className="flex items-center justify-between mb-3.5 pb-2.5 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse" />
-              <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                Papan Transparansi Presensi
-              </h3>
-            </div>
-            <Link
-              href="/rekap"
-              className="text-[11px] font-bold text-indigo-600 hover:underline flex items-center gap-0.5"
-            >
-              Buka Rekap
-              <ChevronRight className="w-3 h-3" />
-            </Link>
+      {/* 5. PAPAN TRANSPARANSI PRESENSI SEKOLAH (Tersedia untuk Semua Role Termasuk Admin) */}
+      <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm mb-4 animate-fade-in">
+        <div className="flex items-center justify-between mb-3.5 pb-2.5 border-b border-slate-100">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse" />
+            <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">
+              Papan Transparansi Presensi
+            </h3>
           </div>
+          <Link
+            href={transparencyTab === 'guru' ? '/rekap?tab=guru' : '/rekap'}
+            className="text-[11px] font-bold text-indigo-600 hover:underline flex items-center gap-0.5"
+          >
+            Buka Rekap
+            <ChevronRight className="w-3 h-3" />
+          </Link>
+        </div>
 
           {/* Toggle Tab Transparansi: Rekan Guru & Staf vs Presensi Siswa */}
           <div className="flex bg-slate-100 p-1 rounded-2xl mb-3.5">
@@ -568,7 +583,6 @@ export default function DashboardPage() {
             </div>
           )}
         </div>
-      )}
 
       {/* 6. LIVE STUDENT CHECK-IN FEED (Option B Live List) */}
       <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm mb-4">

@@ -46,7 +46,29 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, responseToCache);
           });
+          return networkResponse;
         }
+
+        // Auto recovery jika server mengembalikan 494
+        if (
+          networkResponse &&
+          (networkResponse.status === 494 || networkResponse.status === 431) &&
+          event.request.mode === 'navigate'
+        ) {
+          return new Response(
+            `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Reset...</title></head><body><script>
+              document.cookie.split(";").forEach(function(c) {
+                document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/");
+                document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=" + window.location.hostname);
+              });
+              try { localStorage.clear(); } catch(e) {}
+              try { sessionStorage.clear(); } catch(e) {}
+              window.location.replace("/login");
+            </script></body></html>`,
+            { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+          );
+        }
+
         return networkResponse;
       }).catch(() => {
         // Return cached page or fallback

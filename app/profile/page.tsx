@@ -164,12 +164,15 @@ export default function ProfilePage() {
         console.warn('Client DB avatar upsert warning:', dbErr);
       }
 
+      // 3. PENTING: Bersihkan avatar_url dari auth.updateUser agar base64 TIDAK tersimpan di cookie JWT!
+      // Foto profil disimpan dengan aman di database PostgreSQL (tabel 'profiles') di atas.
+      // Ini mencegah cookie membengkak dan mencegah error Vercel "494 REQUEST_HEADER_TOO_LARGE".
       try {
         await supabase.auth.updateUser({
-          data: { avatar_url: compressedDataUrl },
+          data: { avatar_url: null },
         });
       } catch (authErr) {
-        console.warn('Client auth avatar update warning:', authErr);
+        console.warn('Client auth avatar cleanup warning:', authErr);
       }
 
       setUser((prev) => (prev ? { ...prev, fotoUrl: compressedDataUrl } : prev));

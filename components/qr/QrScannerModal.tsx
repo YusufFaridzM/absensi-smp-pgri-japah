@@ -145,7 +145,23 @@ export default function QrScannerModal({
             },
       };
 
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (deviceConstraintErr) {
+        console.warn('Exact camera constraint failed, falling back to standard facingMode:', deviceConstraintErr);
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: { facingMode: { ideal: 'environment' } },
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: true,
+          });
+        }
+      }
       streamRef.current = stream;
 
       if (videoRef.current) {

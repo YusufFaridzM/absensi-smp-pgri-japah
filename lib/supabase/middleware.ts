@@ -51,18 +51,28 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
+  // Helper agar cookie session tetap tersalin saat melakukan redirect
+  const createRedirectResponse = (targetUrl: URL | string) => {
+    const url = typeof targetUrl === 'string' ? new URL(targetUrl, request.url) : targetUrl;
+    const redirectResponse = NextResponse.redirect(url);
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie.name, cookie.value, cookie);
+    });
+    return redirectResponse;
+  };
+
   // Protect routes based on authentication
   const isAuthPage = path.startsWith('/login') || path.startsWith('/register')
   if (!user && !isAuthPage && path !== '/') {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
-    return NextResponse.redirect(url)
+    return createRedirectResponse(url)
   }
 
   if (user && isAuthPage) {
     const url = request.nextUrl.clone()
     url.pathname = '/dashboard'
-    return NextResponse.redirect(url)
+    return createRedirectResponse(url)
   }
 
   if (user) {
@@ -70,17 +80,7 @@ export async function updateSession(request: NextRequest) {
 
     // Rute /cetak-qr dan /pengaturan HANYA UNTUK ROLE ADMIN
     if ((path.startsWith('/cetak-qr') || path.startsWith('/pengaturan')) && role !== 'admin') {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
-    }
-
-    // Admin mengelola data & cetak kartu serta menampilkan Barcode QR Guru (/qr-guru)
-    if (role === 'admin') {
-      if (
-        path.startsWith('/scan') ||
-        path.startsWith('/scan-guru')
-      ) {
-        return NextResponse.redirect(new URL('/dashboard', request.url));
-      }
+      return createRedirectResponse(new URL('/dashboard', request.url));
     }
 
     // Guru tidak memiliki akses ke Data Murid dan QR Guru Admin
@@ -89,21 +89,14 @@ export async function updateSession(request: NextRequest) {
         path.startsWith('/siswa') ||
         path.startsWith('/qr-guru')
       ) {
-        return NextResponse.redirect(new URL('/dashboard', request.url));
+        return createRedirectResponse(new URL('/dashboard', request.url));
       }
     }
 
     // Wali kelas tidak memiliki akses ke QR Layar Admin
     if (role === 'wali_kelas') {
       if (path.startsWith('/qr-guru')) {
-        return NextResponse.redirect(new URL('/dashboard', request.url));
-      }
-    }
-
-    // Kepala Sekolah menggunakan kamera untuk absen (/scan-guru), tidak memiliki akses ke QR Layar Admin (/qr-guru)
-    if (role === 'kepala_sekolah') {
-      if (path.startsWith('/qr-guru')) {
-        return NextResponse.redirect(new URL('/dashboard', request.url));
+        return createRedirectResponse(new URL('/dashboard', request.url));
       }
     }
   }

@@ -132,6 +132,17 @@ export default function LoginPage() {
         );
       }
 
+      // Bersihkan metadata avatar_url jika ada peninggalan base64 lama agar cookie tidak melampaui limit Vercel (16KB)
+      if (data?.user?.user_metadata?.avatar_url) {
+        try {
+          await supabase.auth.updateUser({
+            data: { avatar_url: null },
+          });
+        } catch {
+          // ignore
+        }
+      }
+
       setToastMsg(`Login berhasil. Memuat dashboard...`);
 
       // Refresh halaman agar middleware mendapatkan session terbaru

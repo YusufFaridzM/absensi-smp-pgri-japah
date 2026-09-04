@@ -55,6 +55,14 @@ export default function RekapPage() {
       }
       setUser(session);
 
+      // Deteksi query param ?tab=guru
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('tab') === 'guru') {
+          setActiveTab('guru');
+        }
+      }
+
       const initialKelas =
         session.role === 'wali_kelas' && session.kelasWali ? session.kelasWali : 'ALL';
       setSelectedKelas(initialKelas);
@@ -171,7 +179,7 @@ export default function RekapPage() {
     );
   }
 
-  const isAdmin = user.role === 'admin';
+  const isAdmin = user.role === 'admin' || user.role === 'kepala_sekolah' || user.isAdmin;
   const currentTab = isAdmin ? activeTab : 'siswa';
 
   return (
@@ -414,9 +422,21 @@ export default function RekapPage() {
                           {item.nama}
                         </h4>
                         <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                          {item.username ? `NIP/ID: ${item.username}` : ''} • Pukul{' '}
-                          <span className="font-bold text-slate-800">{item.waktu} WIB</span>
+                          <span className="font-semibold text-slate-700">
+                            {item.role === 'kepala_sekolah'
+                              ? 'Kepala Sekolah'
+                              : item.role === 'wali_kelas'
+                              ? 'Wali Kelas'
+                              : 'Guru Mapel'}
+                          </span>
+                          {item.username ? ` • NIP/ID: ${item.username}` : ''} • Pukul{' '}
+                          <span className="font-bold text-slate-800">{item.waktu?.slice(0, 5)} WIB</span>
                         </p>
+                        {item.keterangan && (
+                          <p className="text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md inline-block mt-1 italic">
+                            &quot;{item.keterangan}&quot;
+                          </p>
+                        )}
                       </div>
                     </div>
 

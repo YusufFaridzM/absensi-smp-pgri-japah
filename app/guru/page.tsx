@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getAuthSession } from '@/lib/auth/session';
 import { dbRepository } from '@/lib/database/repository';
@@ -376,17 +377,27 @@ export default function KelolaGuruPage() {
             <span>Daftar Pengguna ({usersList.length})</span>
           </h3>
 
-          <button
-            type="button"
-            onClick={() => {
-              setAddError(null);
-              setIsAddModalOpen(true);
-            }}
-            className="py-2 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 shadow-md shadow-blue-500/20 transition cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>+ Tambah Akun</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/rekap?tab=guru"
+              className="py-2 px-3 bg-teal-50 hover:bg-teal-100 text-teal-700 font-extrabold text-xs rounded-xl flex items-center gap-1.5 border border-teal-200 transition cursor-pointer"
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              <span>Rekap Presensi</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAddError(null);
+                setIsAddModalOpen(true);
+              }}
+              className="py-2 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 shadow-md shadow-blue-500/20 transition cursor-pointer"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>+ Tambah Akun</span>
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">

@@ -25,6 +25,14 @@ export async function getAuthSession(): Promise<User | null> {
     const metadata = session.user.user_metadata || {};
     const role = profile?.role || metadata.role || 'guru';
 
+    // Auto-clean: Jika akun memiliki avatar_url di metadata (terutama base64 legacy),
+    // bersihkan secara asinkron agar JWT cookie kembali berukuran kecil (< 1KB)
+    if (metadata.avatar_url) {
+      supabase.auth.updateUser({
+        data: { avatar_url: null },
+      }).catch((err) => console.warn('Silent metadata cleanup notice:', err));
+    }
+
     return {
       id: session.user.id,
       username:
@@ -38,7 +46,7 @@ export async function getAuthSession(): Promise<User | null> {
       noHp: profile?.phone || metadata.phone || '',
       kelasWali: profile?.homeroom_class || metadata.homeroom_class,
       isAdmin: role === 'admin',
-      fotoUrl: profile?.avatar_url || metadata.avatar_url || undefined,
+      fotoUrl: profile?.avatar_url || (metadata.avatar_url && !metadata.avatar_url.startsWith('data:') ? metadata.avatar_url : undefined),
       createdAt: profile?.created_at || session.user.created_at,
     };
   } catch (e) {

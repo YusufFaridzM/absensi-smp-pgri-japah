@@ -50,7 +50,8 @@ export default function ModalIzinSakit({
         selectedSiswaId,
         status,
         'Wali Kelas / Admin',
-        keterangan.trim()
+        keterangan.trim(),
+        tanggal
       );
 
       onSuccess(
