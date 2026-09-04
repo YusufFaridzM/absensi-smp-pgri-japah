@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getAuthSession } from '@/lib/auth/session';
@@ -33,7 +33,7 @@ import {
   Activity,
   Award,
 } from 'lucide-react';
-import { formatTanggalIndo, getTodayDateString } from '@/lib/utils/helper';
+import { formatTanggalIndo, getTodayDateString, getCurrentTimeString } from '@/lib/utils/helper';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -55,22 +55,77 @@ export default function DashboardPage() {
   const [teacherSummary, setTeacherSummary] = useState<TeacherAttendanceSummary | null>(null);
   const [recentTeachers, setRecentTeachers] = useState<TeacherAttendanceRecord[]>([]);
 
-  // Live Digital Clock
+  // Live Digital Clock & Auto-Reset Hari
   const [currentTimeStr, setCurrentTimeStr] = useState<string>('');
+  const lastDateRef = useRef<string>(getTodayDateString());
+  const [classSummaries, setClassSummaries] = useState<{
+    k7?: AttendanceSummary;
+    k8?: AttendanceSummary;
+    k9?: AttendanceSummary;
+  }>({});
+
+  const loadAttendanceData = async (date: string, kelas?: string) => {
+    try {
+      const filterKelas = kelas === 'ALL' ? undefined : kelas;
+      const [dataSummary, sum7, sum8, sum9] = await Promise.all([
+        dbRepository.getSummary(date, filterKelas),
+        dbRepository.getSummary(date, '7'),
+        dbRepository.getSummary(date, '8'),
+        dbRepository.getSummary(date, '9'),
+      ]);
+      setSummary(dataSummary);
+      setClassSummaries({ k7: sum7, k8: sum8, k9: sum9 });
+
+      const records = await dbRepository.getAttendanceRecords({
+        tanggal: date,
+        kelas: filterKelas,
+      });
+      // Ambil 5 aktivitas terbaru
+      setRecentRecords(records.slice(0, 5));
+
+      // Ambil data transparansi presensi guru & staf
+      const guruData = await dbRepository.getAllTeacherAttendance({ tanggal: date });
+      const guruSum = await dbRepository.getTeacherSummary(date);
+      setRecentTeachers(guruData);
+      setTeacherSummary(guruSum);
+    } catch (e) {
+      console.error('Error loading attendance data:', e);
+    }
+  };
 
   useEffect(() => {
-    // Update live clock every second
+    // Update live clock setiap detik & cek pergantian hari otomatis (reset tengah malam 00:00:00 WIB)
     const updateTime = () => {
-      const now = new Date();
-      const hours = String(now.getHours()).padStart(2, '0');
-      const minutes = String(now.getMinutes()).padStart(2, '0');
-      const seconds = String(now.getSeconds()).padStart(2, '0');
-      setCurrentTimeStr(`${hours}:${minutes}:${seconds} WIB`);
+      const nowStr = getCurrentTimeString();
+      setCurrentTimeStr(`${nowStr} WIB`);
+
+      const currentDate = getTodayDateString();
+      if (lastDateRef.current !== currentDate) {
+        lastDateRef.current = currentDate;
+        // Tanggal baru terdeteksi: reset statistik dan muat data hari baru
+        loadAttendanceData(currentDate, selectedKelas);
+      }
     };
     updateTime();
     const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
-  }, []);
+
+    // Auto-refresh saat tab atau aplikasi dibuka kembali di pagi hari (fokus browser)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        const currentDate = getTodayDateString();
+        lastDateRef.current = currentDate;
+        loadAttendanceData(currentDate, selectedKelas);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleVisibilityChange);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleVisibilityChange);
+    };
+  }, [selectedKelas]);
 
   useEffect(() => {
     async function initDashboard() {
@@ -82,6 +137,7 @@ export default function DashboardPage() {
       setUser(session);
 
       const today = getTodayDateString();
+      lastDateRef.current = today;
 
       // Cek status presensi guru jika bukan admin
       if (session.role !== 'admin') {
@@ -102,29 +158,6 @@ export default function DashboardPage() {
 
     initDashboard();
   }, [router]);
-
-  const loadAttendanceData = async (date: string, kelas?: string) => {
-    try {
-      const filterKelas = kelas === 'ALL' ? undefined : kelas;
-      const dataSummary = await dbRepository.getSummary(date, filterKelas);
-      setSummary(dataSummary);
-
-      const records = await dbRepository.getAttendanceRecords({
-        tanggal: date,
-        kelas: filterKelas,
-      });
-      // Ambil 5 aktivitas terbaru
-      setRecentRecords(records.slice(0, 5));
-
-      // Ambil data transparansi presensi guru & staf
-      const guruData = await dbRepository.getAllTeacherAttendance({ tanggal: date });
-      const guruSum = await dbRepository.getTeacherSummary(date);
-      setRecentTeachers(guruData);
-      setTeacherSummary(guruSum);
-    } catch (e) {
-      console.error('Error loading attendance data:', e);
-    }
-  };
 
   const handleClassChange = async (kelas: string) => {
     setSelectedKelas(kelas);

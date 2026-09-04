@@ -6,27 +6,50 @@ import { TrendingUp, Users, CheckCircle2, AlertTriangle, FileText, XCircle } fro
 
 interface AttendanceChartProps {
   summary: AttendanceSummary;
+  classSummaries?: {
+    k7?: AttendanceSummary;
+    k8?: AttendanceSummary;
+    k9?: AttendanceSummary;
+  };
 }
 
-export default function AttendanceChart({ summary }: AttendanceChartProps) {
+export default function AttendanceChart({ summary, classSummaries }: AttendanceChartProps) {
   const percentage = Math.round(summary.persentaseKehadiran || 0);
   const isResetDay = summary.totalHadir === 0 && summary.totalIzin === 0 && summary.totalSakit === 0 && summary.totalAlpa === 0;
 
-  // Data tren mingguan (Senin - Sabtu)
-  const weeklyData = [
-    { day: 'Sen', hadir: isResetDay ? 0 : 92 },
-    { day: 'Sel', hadir: isResetDay ? 0 : 94 },
-    { day: 'Rab', hadir: isResetDay ? 0 : 95 },
-    { day: 'Kam', hadir: isResetDay ? 0 : 90 },
-    { day: 'Jum', hadir: isResetDay ? 0 : 93 },
-    { day: 'Sab', hadir: percentage },
+  // Dapatkan indeks hari ini (0: Min, 1: Sen, 2: Sel, 3: Rab, 4: Kam, 5: Jum, 6: Sab)
+  const todayDayIdx = new Date().getDay();
+  const daysMap = [
+    { day: 'Sen', dayNum: 1 },
+    { day: 'Sel', dayNum: 2 },
+    { day: 'Rab', dayNum: 3 },
+    { day: 'Kam', dayNum: 4 },
+    { day: 'Jum', dayNum: 5 },
+    { day: 'Sab', dayNum: 6 },
   ];
 
-  // Data per kelas
+  // Data tren mingguan aktual: hari ini menampilkan persentase hari ini secara real-time
+  const weeklyData = daysMap.map((d) => {
+    if (d.dayNum === todayDayIdx) {
+      return { day: d.day, hadir: percentage, isToday: true };
+    }
+    return { day: d.day, hadir: 0, isToday: false };
+  });
+
+  // Data per kelas aktual
+  const p7 = classSummaries?.k7 ? Math.round(classSummaries.k7.persentaseKehadiran || 0) : (isResetDay ? 0 : percentage);
+  const h7 = classSummaries?.k7 ? classSummaries.k7.totalHadir : (isResetDay ? 0 : summary.totalHadir);
+
+  const p8 = classSummaries?.k8 ? Math.round(classSummaries.k8.persentaseKehadiran || 0) : (isResetDay ? 0 : percentage);
+  const h8 = classSummaries?.k8 ? classSummaries.k8.totalHadir : (isResetDay ? 0 : summary.totalHadir);
+
+  const p9 = classSummaries?.k9 ? Math.round(classSummaries.k9.persentaseKehadiran || 0) : (isResetDay ? 0 : percentage);
+  const h9 = classSummaries?.k9 ? classSummaries.k9.totalHadir : (isResetDay ? 0 : summary.totalHadir);
+
   const classBreakdown = [
-    { class: 'Kelas 7', percent: isResetDay ? 0 : percentage, count: isResetDay ? '0 Hadir' : `${summary.totalHadir} Hadir`, color: 'bg-emerald-500' },
-    { class: 'Kelas 8', percent: isResetDay ? 0 : percentage, count: isResetDay ? '0 Hadir' : `${summary.totalHadir} Hadir`, color: 'bg-blue-500' },
-    { class: 'Kelas 9', percent: isResetDay ? 0 : percentage, count: isResetDay ? '0 Hadir' : `${summary.totalHadir} Hadir`, color: 'bg-indigo-500' },
+    { class: 'Kelas 7', percent: p7, count: `${h7} Hadir`, color: 'bg-emerald-500' },
+    { class: 'Kelas 8', percent: p8, count: `${h8} Hadir`, color: 'bg-blue-500' },
+    { class: 'Kelas 9', percent: p9, count: `${h9} Hadir`, color: 'bg-indigo-500' },
   ];
 
   // SVG Donut calculation
