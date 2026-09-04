@@ -41,8 +41,9 @@ export default function BottomNav() {
       return [
         { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
         { label: 'Presensi', href: '/scan-guru', icon: UserCheck },
+        { label: 'Rekap Guru', href: '/rekap-guru', icon: UserCheck },
+        { label: 'Rekap Siswa', href: '/rekap', icon: FileSpreadsheet },
         { label: 'Data Murid', href: '/siswa', icon: Users },
-        { label: 'Rekap', href: '/rekap', icon: FileSpreadsheet },
         { label: 'Profil', href: '/profile', icon: UserCircle },
       ];
     }
@@ -72,10 +73,10 @@ export default function BottomNav() {
     return [
       { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
       { label: 'QR Presensi', href: '/qr-guru', icon: QrCode },
+      { label: 'Rekap Guru', href: '/rekap-guru', icon: UserCheck },
+      { label: 'Rekap Siswa', href: '/rekap', icon: FileSpreadsheet },
       { label: 'Kelola Guru', href: '/guru', icon: Users2 },
       { label: 'Data Murid', href: '/siswa', icon: Users },
-      { label: 'Rekap', href: '/rekap', icon: FileSpreadsheet },
-      { label: 'Pengaturan', href: '/pengaturan', icon: Settings },
       { label: 'Profil', href: '/profile', icon: UserCircle },
     ];
   };

@@ -379,7 +379,7 @@ export default function KelolaGuruPage() {
 
           <div className="flex items-center gap-2">
             <Link
-              href="/rekap?tab=guru"
+              href="/rekap-guru"
               className="py-2 px-3 bg-teal-50 hover:bg-teal-100 text-teal-700 font-extrabold text-xs rounded-xl flex items-center gap-1.5 border border-teal-200 transition cursor-pointer"
             >
               <UserCheck className="w-3.5 h-3.5" />

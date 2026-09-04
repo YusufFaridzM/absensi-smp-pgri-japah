@@ -310,7 +310,7 @@ export default function DashboardPage() {
           {/* Admin & Kepala Sekolah: Rekap Absen Guru (Posisi Baris Atas) */}
           {(user.role === 'admin' || user.role === 'kepala_sekolah') && (
             <Link
-              href="/rekap?tab=guru"
+              href="/rekap-guru"
               className="bg-white hover:bg-teal-50/50 p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between transition group h-28"
             >
               <div className="w-10 h-10 rounded-2xl bg-teal-600 text-white flex items-center justify-center shadow-md shadow-teal-500/20 group-hover:scale-110 transition">
@@ -423,7 +423,7 @@ export default function DashboardPage() {
             </h3>
           </div>
           <Link
-            href={transparencyTab === 'guru' ? '/rekap?tab=guru' : '/rekap'}
+            href={transparencyTab === 'guru' ? '/rekap-guru' : '/rekap'}
             className="text-[11px] font-bold text-indigo-600 hover:underline flex items-center gap-0.5"
           >
             Buka Rekap
