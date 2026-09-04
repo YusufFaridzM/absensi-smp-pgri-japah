@@ -241,63 +241,75 @@ export default function ProfilePage() {
     if (!user) return;
     setIsSavingProfile(true);
 
+    const cleanNama = editNama.trim();
+    const cleanMapel = editMapel.trim();
+    const cleanNoHp = editNoHp.trim();
+
     try {
-      // 1. Simpan via API backend
-      try {
-        await fetch('/api/profile/update', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userId: user.id,
-            nama: editNama.trim(),
-            mapel: editMapel.trim(),
-            noHp: editNoHp.trim(),
-          }),
-        });
-      } catch (apiErr) {
-        console.warn('API profile update warning:', apiErr);
+      // 1. Simpan ke localStorage terlebih dahulu sebagai persistent offline/client storage
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(`profile_phone_${user.id}`, cleanNoHp);
+        localStorage.setItem(`profile_mapel_${user.id}`, cleanMapel);
       }
 
-      // 2. Simpan juga langsung via Supabase client untuk keandalan maksimal
+      // 2. Simpan ke Supabase Auth user_metadata (aman untuk custom attributes seperti WhatsApp & mapel)
       const supabase = createClient();
-      try {
-        await supabase
-          .from('profiles')
-          .upsert({
-            id: user.id,
-            full_name: editNama.trim(),
-            subject: editMapel.trim() || null,
-            phone: editNoHp.trim() || null,
-            updated_at: new Date().toISOString(),
-          }, { onConflict: 'id' });
-      } catch (dbErr) {
-        console.warn('Client DB profile update warning:', dbErr);
-      }
-
       try {
         await supabase.auth.updateUser({
           data: {
-            full_name: editNama.trim(),
-            subject: editMapel.trim() || null,
-            phone: editNoHp.trim() || null,
+            full_name: cleanNama,
+            phone: cleanNoHp,
+            no_hp: cleanNoHp,
+            whatsapp: cleanNoHp,
+            subject: cleanMapel,
+            mapel: cleanMapel,
           },
         });
       } catch (authErr) {
         console.warn('Client auth profile update warning:', authErr);
       }
 
-      // 3. Update state lokal seketika
+      // 3. Simpan nama ke tabel profiles (hanya kolom yang valid di schema tabel: full_name)
+      try {
+        await supabase
+          .from('profiles')
+          .update({
+            full_name: cleanNama,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', user.id);
+      } catch (dbErr) {
+        console.warn('Client DB profile update warning:', dbErr);
+      }
+
+      // 4. Simpan via API backend
+      try {
+        await fetch('/api/profile/update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: user.id,
+            nama: cleanNama,
+            mapel: cleanMapel,
+            noHp: cleanNoHp,
+          }),
+        });
+      } catch (apiErr) {
+        console.warn('API profile update warning:', apiErr);
+      }
+
+      // 5. Update state lokal seketika
       const updatedUser: User = {
         ...user,
-        nama: editNama.trim(),
-        mapel: editMapel.trim(),
-        noHp: editNoHp.trim(),
+        nama: cleanNama,
+        mapel: cleanMapel,
+        noHp: cleanNoHp,
       };
       setUser(updatedUser);
       setIsEditProfileOpen(false);
 
       setToastMsg({
-        message: 'Profil & No. WhatsApp berhasil diperbarui!',
+        message: 'Nomor WhatsApp & Profil berhasil disimpan!',
         type: 'success',
       });
     } catch (err: any) {

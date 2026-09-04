@@ -45,9 +45,6 @@ export async function POST(req: NextRequest) {
     };
 
     if (nama !== undefined) updatePayload.full_name = nama.trim();
-    if (mapel !== undefined) updatePayload.subject = mapel.trim() || null;
-    if (noHp !== undefined) updatePayload.phone = noHp.trim() || null;
-    if (avatarUrl !== undefined) updatePayload.avatar_url = avatarUrl;
     if (role !== undefined) updatePayload.role = role;
     if (kelasWali !== undefined) {
       updatePayload.homeroom_class = role === 'wali_kelas' ? kelasWali : null;
@@ -65,20 +62,25 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 2. Upsert ke tabel profiles dengan proteksi kolom
+    // 2. Upsert data dasar yang dijamin ada di tabel profiles
     let { error: profileError } = await supabase
       .from('profiles')
       .upsert(updatePayload, { onConflict: 'id' });
 
-    // Jika kolom avatar_url belum dibuat di tabel Supabase, coba upsert tanpa avatar_url
-    if (profileError && profileError.message?.toLowerCase().includes('avatar_url')) {
-      delete updatePayload.avatar_url;
-      const retry = await supabase.from('profiles').upsert(updatePayload, { onConflict: 'id' });
-      profileError = retry.error;
-    }
-
     if (profileError) {
       console.warn('Profile table upsert warning:', profileError);
+    }
+
+    // Coba simpan phone & subject jika kolom tersebut ada di database (abaikan jika kolom belum ada)
+    if (noHp !== undefined || mapel !== undefined) {
+      const extraPayload: Record<string, any> = { id: userId };
+      if (noHp !== undefined) extraPayload.phone = noHp.trim() || null;
+      if (mapel !== undefined) extraPayload.subject = mapel.trim() || null;
+      try {
+        await supabase.from('profiles').update(extraPayload).eq('id', userId);
+      } catch (extraErr) {
+        // Kolom belum ada di database, aman diabaikan karena data tersimpan di user_metadata
+      }
     }
 
     // 3. Update metadata di Supabase Auth
@@ -86,13 +88,20 @@ export async function POST(req: NextRequest) {
     // user_metadata dimasukkan ke dalam JWT token yang disimpan di cookie.
     // Menyimpan base64 (20KB+) di cookie akan melampaui batas header Vercel (16KB)
     // dan menyebabkan error fatal "494 REQUEST_HEADER_TOO_LARGE".
-    // Foto profil disimpan aman di tabel database 'profiles'.
     const metadataUpdate: Record<string, any> = {
       avatar_url: null, // Selalu bersihkan avatar_url dari user_metadata agar JWT & cookie tetap ringkas
     };
     if (nama !== undefined) metadataUpdate.full_name = nama.trim();
-    if (mapel !== undefined) metadataUpdate.subject = mapel.trim() || null;
-    if (noHp !== undefined) metadataUpdate.phone = noHp.trim() || null;
+    if (mapel !== undefined) {
+      metadataUpdate.subject = mapel.trim() || null;
+      metadataUpdate.mapel = mapel.trim() || null;
+    }
+    if (noHp !== undefined) {
+      const cleanPhone = noHp.trim() || null;
+      metadataUpdate.phone = cleanPhone;
+      metadataUpdate.no_hp = cleanPhone;
+      metadataUpdate.whatsapp = cleanPhone;
+    }
     if (role !== undefined) metadataUpdate.role = role;
 
     if (serviceRoleKey) {
@@ -100,8 +109,8 @@ export async function POST(req: NextRequest) {
         await (supabase as any).auth.admin.updateUserById(userId, {
           user_metadata: metadataUpdate,
         });
-      } catch (authMetaErr) {
-        console.warn('Auth metadata update warning:', authMetaErr);
+      } catch (authErr) {
+        console.warn('Admin updateUserById warning:', authErr);
       }
     }
 

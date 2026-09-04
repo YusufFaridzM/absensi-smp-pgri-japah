@@ -33,6 +33,11 @@ export async function getAuthSession(): Promise<User | null> {
       }).catch((err) => console.warn('Silent metadata cleanup notice:', err));
     }
 
+    const localPhone =
+      typeof window !== 'undefined' ? localStorage.getItem(`profile_phone_${session.user.id}`) : null;
+    const localMapel =
+      typeof window !== 'undefined' ? localStorage.getItem(`profile_mapel_${session.user.id}`) : null;
+
     return {
       id: session.user.id,
       username:
@@ -42,8 +47,8 @@ export async function getAuthSession(): Promise<User | null> {
         'user',
       nama: profile?.full_name || metadata.full_name || 'Pengguna',
       role: role,
-      mapel: profile?.subject || metadata.subject,
-      noHp: profile?.phone || metadata.phone || '',
+      mapel: profile?.subject || metadata.subject || metadata.mapel || localMapel || undefined,
+      noHp: profile?.phone || metadata.phone || metadata.no_hp || metadata.whatsapp || localPhone || '',
       kelasWali: profile?.homeroom_class || metadata.homeroom_class,
       isAdmin: role === 'admin',
       fotoUrl: profile?.avatar_url || (metadata.avatar_url && !metadata.avatar_url.startsWith('data:') ? metadata.avatar_url : undefined),

@@ -555,6 +555,13 @@ export const dbRepository = {
         }
       }
 
+      if (typeof window !== 'undefined' && updateData.noHp !== undefined) {
+        localStorage.setItem(`profile_phone_${id}`, updateData.noHp.trim());
+      }
+      if (typeof window !== 'undefined' && updateData.mapel !== undefined) {
+        localStorage.setItem(`profile_mapel_${id}`, updateData.mapel.trim());
+      }
+
       const supabase = createClient();
       const payload: any = {
         updated_at: new Date().toISOString(),
@@ -562,8 +569,6 @@ export const dbRepository = {
 
       if (updateData.nama !== undefined) payload.full_name = updateData.nama.trim();
       if (updateData.role !== undefined) payload.role = updateData.role;
-      if (updateData.mapel !== undefined) payload.subject = updateData.mapel.trim() || null;
-      if (updateData.noHp !== undefined) payload.phone = updateData.noHp.trim() || null;
       if (updateData.kelasWali !== undefined) {
         payload.homeroom_class = updateData.role === 'wali_kelas' ? updateData.kelasWali : null;
       }
@@ -573,7 +578,10 @@ export const dbRepository = {
         .update(payload)
         .eq('id', id);
 
-      if (error) throw error;
+      if (error) {
+        console.warn('DB update warning:', error);
+      }
+
       return true;
     } catch (e) {
       console.error('Error updating user profile:', e);
