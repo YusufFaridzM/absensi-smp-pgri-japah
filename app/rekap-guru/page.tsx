@@ -290,7 +290,7 @@ export default function RekapGuruPage() {
   const periodeText = isMonthly ? formatBulanIndo(bulan) : formatTanggalIndo(tanggal);
 
   return (
-    <div className="py-4 px-4 max-w-md md:max-w-3xl mx-auto animate-fade-in pb-24">
+    <div className="py-4 px-4 max-w-md md:max-w-3xl mx-auto animate-fade-in pb-36">
       <Header
         user={user}
         title="Rekap Presensi Guru"
@@ -701,17 +701,17 @@ export default function RekapGuruPage() {
                   {teacherRecords.map((item, index) => (
                     <div
                       key={item.id || index}
-                      className="p-4 flex items-center justify-between hover:bg-slate-50/80 transition"
+                      className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
                           {index + 1}
                         </div>
-                        <div>
-                          <h4 className="font-extrabold text-xs text-slate-900 leading-tight">
+                        <div className="min-w-0 flex-1">
+                          <h4 className="font-extrabold text-xs text-slate-900 leading-tight truncate sm:whitespace-normal">
                             {item.nama}
                           </h4>
-                          <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                          <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium mt-0.5 truncate sm:whitespace-normal">
                             <span className="font-semibold text-slate-700">
                               {item.role === 'kepala_sekolah'
                                 ? 'Kepala Sekolah'
@@ -725,7 +725,7 @@ export default function RekapGuruPage() {
                             </span>
                           </p>
                           {item.keterangan && (
-                            <p className="text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md inline-block mt-1 italic">
+                            <p className="text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md inline-block mt-1 italic truncate max-w-full">
                               &quot;{item.keterangan}&quot;
                             </p>
                           )}
@@ -733,7 +733,7 @@ export default function RekapGuruPage() {
                       </div>
 
                       <span
-                        className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                        className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider whitespace-nowrap flex-shrink-0 ${
                           item.status === 'HADIR'
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                             : item.status === 'IZIN'
@@ -753,11 +753,11 @@ export default function RekapGuruPage() {
             {unrecordedTeachers.length > 0 && (
               <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="bg-slate-50/70 px-4 py-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <span className="text-xs font-black text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-slate-500" />
-                    Lepas Piket / Tidak Ada Jadwal Hari Ini ({unrecordedTeachers.length} Guru)
+                  <span className="text-xs font-black text-slate-700 uppercase tracking-wide flex items-center gap-1.5 flex-wrap">
+                    <Clock className="w-4 h-4 text-slate-500 flex-shrink-0" />
+                    <span>Lepas Piket / Tidak Ada Jadwal ({unrecordedTeachers.length} Guru)</span>
                   </span>
-                  <span className="text-[11px] text-slate-400 font-medium">
+                  <span className="text-[10px] sm:text-[11px] text-slate-400 font-medium">
                     Guru pengabdi yang tidak terjadwal hari ini
                   </span>
                 </div>
@@ -766,17 +766,17 @@ export default function RekapGuruPage() {
                   {unrecordedTeachers.map((item, index) => (
                     <div
                       key={item.id || index}
-                      className="p-3.5 px-4 flex items-center justify-between hover:bg-slate-50/50 transition opacity-85"
+                      className="p-3.5 px-4 flex items-center justify-between gap-3 hover:bg-slate-50/50 transition opacity-85"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-xs flex-shrink-0">
                           {index + 1}
                         </div>
-                        <div>
-                          <h4 className="font-bold text-xs text-slate-800 leading-tight">
+                        <div className="min-w-0 flex-1">
+                          <h4 className="font-bold text-xs text-slate-800 leading-tight truncate sm:whitespace-normal">
                             {item.nama}
                           </h4>
-                          <p className="text-[10px] text-slate-400 font-semibold mt-0.5">
+                          <p className="text-[10px] text-slate-400 font-semibold mt-0.5 truncate sm:whitespace-normal">
                             {item.role === 'kepala_sekolah'
                               ? 'Kepala Sekolah'
                               : item.role === 'wali_kelas'
@@ -787,7 +787,7 @@ export default function RekapGuruPage() {
                         </div>
                       </div>
 
-                      <span className="px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200">
+                      <span className="px-3 py-1.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap flex-shrink-0">
                         Tidak Ada Jadwal
                       </span>
                     </div>
