@@ -195,6 +195,7 @@ export default function RekapGuruPage() {
     exportRekapGuruToExcel({
       records: teacherRecords,
       aggregations: teacherAggregations,
+      unrecordedTeachers: unrecordedTeachers,
       periodeLabel,
       isMonthly,
     });
@@ -221,7 +222,7 @@ export default function RekapGuruPage() {
         'Izin (I)',
         'Sakit (S)',
         'Total Kehadiran',
-        'Persentase Kehadiran (%)',
+        'Status Keaktifan',
       ];
       const rows = teacherAggregations.map((t, i) => [
         i + 1,
@@ -232,7 +233,7 @@ export default function RekapGuruPage() {
         t.izin,
         t.sakit,
         t.hadir,
-        `${t.persentase}%`,
+        t.hadir > 0 ? `Aktif Mengajar (${t.hadir} Hari)` : 'Tidak Ada Jadwal Bulan Ini',
       ]);
       downloadCsvWithBom(filename, headers, rows);
     } else {
@@ -256,6 +257,22 @@ export default function RekapGuruPage() {
         r.status,
         r.keterangan || '-',
       ]);
+
+      if (unrecordedTeachers.length > 0) {
+        unrecordedTeachers.forEach((g) => {
+          rows.push([
+            rows.length + 1,
+            tanggal,
+            '-',
+            g.nama,
+            g.username || '-',
+            g.role,
+            'TIDAK ADA JADWAL',
+            'Lepas Piket / Bebas Jam',
+          ]);
+        });
+      }
+
       downloadCsvWithBom(filename, headers, rows);
     }
   };
@@ -484,9 +501,9 @@ export default function RekapGuruPage() {
             <span className="text-[10px] font-bold text-amber-800 uppercase block">Sakit</span>
             <span className="text-lg font-black text-amber-700">{teacherSummary?.totalSakit || 0} Guru</span>
           </div>
-          <div className="bg-rose-50 border border-rose-100 rounded-2xl p-3 text-center">
-            <span className="text-[10px] font-bold text-rose-800 uppercase block">Belum Presensi</span>
-            <span className="text-lg font-black text-rose-700">{teacherSummary?.totalBelumAbsen || 0} Guru</span>
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-slate-600 uppercase block">Lepas Piket / Tidak Ada Jadwal</span>
+            <span className="text-lg font-black text-slate-700">{teacherSummary?.totalBelumAbsen || 0} Guru</span>
           </div>
           <div className="col-span-2 sm:col-span-1 bg-indigo-50 border border-indigo-100 rounded-2xl p-3 text-center">
             <span className="text-[10px] font-bold text-indigo-800 uppercase block">% Hari Ini</span>
@@ -582,9 +599,15 @@ export default function RekapGuruPage() {
                         <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200/60">
                           Sakit: {item.sakit}x
                         </span>
-                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-slate-900 text-white shadow-sm">
-                          {item.persentase}%
-                        </span>
+                        {item.totalPresensi > 0 ? (
+                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-700 text-white shadow-sm">
+                            Aktif ({item.hadir} Hari)
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
+                            Tidak Ada Jadwal
+                          </span>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -726,13 +749,16 @@ export default function RekapGuruPage() {
               )}
             </div>
 
-            {/* Daftar Guru yang Belum Presensi Hari Ini */}
+            {/* Daftar Guru yang Lepas Piket / Tidak Ada Jadwal Hari Ini */}
             {unrecordedTeachers.length > 0 && (
               <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="bg-rose-50/50 px-4 py-3 border-b border-rose-100 flex items-center justify-between">
-                  <span className="text-xs font-black text-rose-700 uppercase tracking-wide flex items-center gap-1.5">
-                    <UserX className="w-4 h-4 text-rose-500" />
-                    Belum Presensi Hari Ini ({unrecordedTeachers.length} Guru)
+                <div className="bg-slate-50/70 px-4 py-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                  <span className="text-xs font-black text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-slate-500" />
+                    Lepas Piket / Tidak Ada Jadwal Hari Ini ({unrecordedTeachers.length} Guru)
+                  </span>
+                  <span className="text-[11px] text-slate-400 font-medium">
+                    Guru pengabdi yang tidak terjadwal hari ini
                   </span>
                 </div>
 
@@ -740,7 +766,7 @@ export default function RekapGuruPage() {
                   {unrecordedTeachers.map((item, index) => (
                     <div
                       key={item.id || index}
-                      className="p-3.5 px-4 flex items-center justify-between hover:bg-slate-50/50 transition opacity-80"
+                      className="p-3.5 px-4 flex items-center justify-between hover:bg-slate-50/50 transition opacity-85"
                     >
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-xs flex-shrink-0">
@@ -761,8 +787,8 @@ export default function RekapGuruPage() {
                         </div>
                       </div>
 
-                      <span className="px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
-                        Belum Presensi
+                      <span className="px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200">
+                        Tidak Ada Jadwal
                       </span>
                     </div>
                   ))}

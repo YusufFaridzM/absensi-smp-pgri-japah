@@ -44,6 +44,8 @@ import {
   CheckCircle2,
   FileText,
   UserX,
+  FileEdit,
+  X,
 } from 'lucide-react';
 
 export default function RekapPage() {
@@ -58,6 +60,12 @@ export default function RekapPage() {
 
   // View Mode: 'rekap' (Tabel Ringkasan Agregasi) atau 'detail' (Log Transaksi Harian)
   const [viewMode, setViewMode] = useState<'rekap' | 'detail'>('rekap');
+
+  // State Modal Catat Izin / Sakit Guru (Fitur Cepat Admin)
+  const [teacherToExcuse, setTeacherToExcuse] = useState<User | null>(null);
+  const [excuseStatus, setExcuseStatus] = useState<'IZIN' | 'SAKIT'>('IZIN');
+  const [excuseNote, setExcuseNote] = useState<string>('');
+  const [isSavingExcuse, setIsSavingExcuse] = useState<boolean>(false);
 
   // Master Data untuk pemetaan rekap bulanan
   const [allSiswaList, setAllSiswaList] = useState<Siswa[]>([]);
@@ -324,6 +332,27 @@ export default function RekapPage() {
     });
   };
 
+  const handleSaveTeacherExcuse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!teacherToExcuse) return;
+    setIsSavingExcuse(true);
+    try {
+      await dbRepository.recordTeacherAttendance(
+        teacherToExcuse,
+        excuseStatus,
+        excuseNote.trim() || undefined
+      );
+      setTeacherToExcuse(null);
+      setExcuseNote('');
+      await loadData(periodeMode, bulan, tanggal, selectedKelas, selectedStatus, searchQuery);
+    } catch (err) {
+      console.error('Gagal mencatat izin/sakit guru:', err);
+      alert('Gagal menyimpan keterangan presensi guru.');
+    } finally {
+      setIsSavingExcuse(false);
+    }
+  };
+
   const handleExportExcelGuru = () => {
     if (teacherRecords.length === 0 && teacherAggregations.length === 0) {
       alert('Tidak ada data presensi guru untuk diekspor.');
@@ -336,6 +365,7 @@ export default function RekapPage() {
     exportRekapGuruToExcel({
       records: teacherRecords,
       aggregations: teacherAggregations,
+      unrecordedTeachers: unrecordedTeachers,
       periodeLabel,
       isMonthly,
     });
@@ -425,8 +455,8 @@ export default function RekapPage() {
         'Hadir (H)',
         'Izin (I)',
         'Sakit (S)',
-        'Total Hadir',
-        'Persentase Kehadiran (%)',
+        'Total Kehadiran',
+        'Status Keaktifan',
       ];
       const rows = teacherAggregations.map((t, i) => [
         i + 1,
@@ -437,7 +467,7 @@ export default function RekapPage() {
         t.izin,
         t.sakit,
         t.hadir,
-        `${t.persentase}%`,
+        t.hadir > 0 ? `Aktif Mengajar (${t.hadir} Hari)` : 'Tidak Ada Jadwal Bulan Ini',
       ]);
       downloadCsvWithBom(filename, headers, rows);
     } else {
@@ -461,6 +491,22 @@ export default function RekapPage() {
         r.status,
         r.keterangan || '-',
       ]);
+
+      if (unrecordedTeachers.length > 0) {
+        unrecordedTeachers.forEach((g) => {
+          rows.push([
+            rows.length + 1,
+            tanggal,
+            '-',
+            g.nama,
+            g.username || '-',
+            g.role,
+            'TIDAK ADA JADWAL',
+            'Lepas Piket / Bebas Jam',
+          ]);
+        });
+      }
+
       downloadCsvWithBom(filename, headers, rows);
     }
   };
@@ -806,9 +852,9 @@ export default function RekapPage() {
               <span className="text-[10px] font-bold text-amber-800 uppercase block">Sakit</span>
               <span className="text-lg font-black text-amber-700">{teacherSummary?.totalSakit || 0} Guru</span>
             </div>
-            <div className="bg-rose-50 border border-rose-100 rounded-2xl p-3 text-center">
-              <span className="text-[10px] font-bold text-rose-800 uppercase block">Belum Presensi</span>
-              <span className="text-lg font-black text-rose-700">{teacherSummary?.totalBelumAbsen || 0} Guru</span>
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
+              <span className="text-[10px] font-bold text-slate-600 uppercase block">Lepas Piket / Tidak Ada Jadwal</span>
+              <span className="text-lg font-black text-slate-700">{teacherSummary?.totalBelumAbsen || 0} Guru</span>
             </div>
             <div className="col-span-2 sm:col-span-1 bg-indigo-50 border border-indigo-100 rounded-2xl p-3 text-center">
               <span className="text-[10px] font-bold text-indigo-800 uppercase block">% Hari Ini</span>
@@ -1004,9 +1050,15 @@ export default function RekapPage() {
                           <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200/60">
                             Sakit: {item.sakit}x
                           </span>
-                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-slate-900 text-white shadow-sm">
-                            {item.persentase}%
-                          </span>
+                          {item.totalPresensi > 0 ? (
+                            <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-700 text-white shadow-sm">
+                              Aktif ({item.hadir} Hari)
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
+                              Tidak Ada Jadwal
+                            </span>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -1147,13 +1199,16 @@ export default function RekapPage() {
                 )}
               </div>
 
-              {/* Guru yang Belum Presensi Hari Ini */}
+              {/* Guru yang Lepas Piket / Tidak Ada Jadwal Hari Ini */}
               {unrecordedTeachers.length > 0 && (
                 <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-                  <div className="bg-rose-50/50 px-4 py-3 border-b border-rose-100 flex items-center justify-between">
-                    <span className="text-xs font-black text-rose-700 uppercase tracking-wide flex items-center gap-1.5">
-                      <UserX className="w-4 h-4 text-rose-500" />
-                      Belum Presensi Hari Ini ({unrecordedTeachers.length} Guru)
+                  <div className="bg-slate-50/70 px-4 py-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                    <span className="text-xs font-black text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                      <Clock className="w-4 h-4 text-slate-500" />
+                      Lepas Piket / Tidak Ada Jadwal Hari Ini ({unrecordedTeachers.length} Guru)
+                    </span>
+                    <span className="text-[11px] text-slate-400 font-medium">
+                      Guru pengabdi yang tidak terjadwal hari ini (klik Catat jika ada konfirmasi)
                     </span>
                   </div>
 
@@ -1161,7 +1216,7 @@ export default function RekapPage() {
                     {unrecordedTeachers.map((item, index) => (
                       <div
                         key={item.id || index}
-                        className="p-3.5 px-4 flex items-center justify-between hover:bg-slate-50/50 transition opacity-80"
+                        className="p-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/50 transition"
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-xs flex-shrink-0">
@@ -1182,9 +1237,23 @@ export default function RekapPage() {
                           </div>
                         </div>
 
-                        <span className="px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
-                          Belum Presensi
-                        </span>
+                        <div className="flex items-center gap-2 self-end sm:self-auto">
+                          <span className="px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200">
+                            Tidak Ada Jadwal
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTeacherToExcuse(item);
+                              setExcuseStatus('IZIN');
+                              setExcuseNote('');
+                            }}
+                            className="px-2.5 py-1 rounded-full text-[10px] font-extrabold text-blue-600 hover:text-blue-800 hover:bg-blue-50 border border-blue-200/80 transition flex items-center gap-1 cursor-pointer"
+                          >
+                            <FileEdit className="w-3 h-3" />
+                            <span>Catat Izin / Sakit</span>
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -1192,6 +1261,97 @@ export default function RekapPage() {
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Modal Cepat Catat Izin / Sakit Guru */}
+      {teacherToExcuse && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 relative">
+            <button
+              type="button"
+              onClick={() => setTeacherToExcuse(null)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 rounded-full hover:bg-slate-100 transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                <FileEdit className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-sm text-slate-900 leading-tight">
+                  Catat Keterangan Guru
+                </h3>
+                <p className="text-xs text-slate-500 font-medium">
+                  {teacherToExcuse.nama}
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveTeacherExcuse} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Pilih Status
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setExcuseStatus('IZIN')}
+                    className={`py-2 px-3 rounded-xl text-xs font-black border transition cursor-pointer ${
+                      excuseStatus === 'IZIN'
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    IZIN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExcuseStatus('SAKIT')}
+                    className={`py-2 px-3 rounded-xl text-xs font-black border transition cursor-pointer ${
+                      excuseStatus === 'SAKIT'
+                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    SAKIT
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Keterangan / Alasan (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={excuseNote}
+                  onChange={(e) => setExcuseNote(e.target.value)}
+                  placeholder="Contoh: Izin acara dinas luar / Sakit flu..."
+                  className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setTeacherToExcuse(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingExcuse}
+                  className="px-5 py-2 rounded-xl text-xs font-black bg-slate-900 text-white hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+                >
+                  {isSavingExcuse ? 'Menyimpan...' : 'Simpan Keterangan'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

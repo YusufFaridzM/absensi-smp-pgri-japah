@@ -230,11 +230,13 @@ export function exportRekapSiswaToExcel({
 export function exportRekapGuruToExcel({
   records,
   aggregations,
+  unrecordedTeachers,
   periodeLabel,
   isMonthly,
 }: {
   records: TeacherAttendanceRecord[];
   aggregations?: TeacherAggregation[];
+  unrecordedTeachers?: any[];
   periodeLabel: string;
   isMonthly: boolean;
 }) {
@@ -255,12 +257,19 @@ export function exportRekapGuruToExcel({
         'Hadir (H)',
         'Izin (I)',
         'Sakit (S)',
-        'Total Hadir',
-        '% Kehadiran',
+        'Total Kehadiran',
+        'Status / Keterangan',
       ],
     ];
 
     aggregations.forEach((item, index) => {
+      const statusLabel =
+        item.hadir > 0
+          ? `Aktif Mengajar (${item.hadir} Hari)`
+          : item.izin > 0 || item.sakit > 0
+          ? `Izin/Sakit (${item.izin + item.sakit}x)`
+          : 'Tidak Ada Jadwal Bulan Ini';
+
       summarySheetData.push([
         index + 1,
         item.nama,
@@ -274,21 +283,21 @@ export function exportRekapGuruToExcel({
         item.izin,
         item.sakit,
         item.hadir,
-        `${item.persentase}%`,
+        statusLabel,
       ]);
     });
 
     const wsSummary = XLSX.utils.aoa_to_sheet(summarySheetData);
     wsSummary['!cols'] = [
       { wch: 6 },  // No
-      { wch: 32 }, // Nama
+      { wch: 34 }, // Nama
       { wch: 18 }, // NIP
       { wch: 18 }, // Jabatan
       { wch: 12 }, // Hadir
       { wch: 10 }, // Izin
       { wch: 10 }, // Sakit
-      { wch: 14 }, // Total Hadir
-      { wch: 14 }, // % Kehadiran
+      { wch: 16 }, // Total Kehadiran
+      { wch: 28 }, // Status / Keterangan
     ];
     XLSX.utils.book_append_sheet(wb, wsSummary, 'Rekap Bulanan Guru');
 
@@ -332,11 +341,11 @@ export function exportRekapGuruToExcel({
       { wch: 6 },
       { wch: 14 },
       { wch: 12 },
-      { wch: 32 },
+      { wch: 34 },
       { wch: 18 },
       { wch: 18 },
       { wch: 12 },
-      { wch: 25 },
+      { wch: 28 },
     ];
     XLSX.utils.book_append_sheet(wb, wsDetail, 'Detail Log Harian');
   } else {
@@ -358,9 +367,10 @@ export function exportRekapGuruToExcel({
       ],
     ];
 
-    records.forEach((r, idx) => {
+    let rowNum = 1;
+    records.forEach((r) => {
       dailySheetData.push([
-        idx + 1,
+        rowNum++,
         r.tanggal,
         r.waktu,
         r.nama,
@@ -375,16 +385,36 @@ export function exportRekapGuruToExcel({
       ]);
     });
 
+    // Tambahkan guru yang lepas piket / tidak ada jadwal hari ini
+    if (unrecordedTeachers && unrecordedTeachers.length > 0) {
+      unrecordedTeachers.forEach((g) => {
+        dailySheetData.push([
+          rowNum++,
+          periodeLabel,
+          '-',
+          g.nama,
+          g.username || '-',
+          g.role === 'kepala_sekolah'
+            ? 'Kepala Sekolah'
+            : g.role === 'wali_kelas'
+            ? 'Wali Kelas'
+            : 'Guru Mapel',
+          'TIDAK ADA JADWAL',
+          'Lepas Piket / Bebas Jam',
+        ]);
+      });
+    }
+
     const wsDaily = XLSX.utils.aoa_to_sheet(dailySheetData);
     wsDaily['!cols'] = [
       { wch: 6 },
       { wch: 14 },
       { wch: 12 },
-      { wch: 32 },
+      { wch: 34 },
       { wch: 18 },
       { wch: 18 },
-      { wch: 12 },
-      { wch: 25 },
+      { wch: 20 },
+      { wch: 28 },
     ];
     XLSX.utils.book_append_sheet(wb, wsDaily, 'Presensi Guru');
   }
