@@ -24,9 +24,9 @@ export async function POST(req: NextRequest) {
       otpCode,
     } = body;
 
-    if (!email || !password || !username || !nama || !otpCode) {
+    if (!email || !password || !username || !nama) {
       return NextResponse.json(
-        { error: 'Data pendaftaran tidak lengkap.' },
+        { error: 'Data pendaftaran tidak lengkap. Pastikan NIP, Email, Nama, dan Kata Sandi terisi.' },
         { status: 400 }
       );
     }
@@ -34,13 +34,15 @@ export async function POST(req: NextRequest) {
     const cleanEmail = email.trim().toLowerCase();
     const cleanUsername = username.trim();
 
-    // 1. Verifikasi Kode OTP
-    const verification = verifyOtpCode(cleanEmail, otpCode, otpToken);
-    if (!verification.valid) {
-      return NextResponse.json(
-        { error: verification.message || 'Kode verifikasi OTP tidak valid.' },
-        { status: 400 }
-      );
+    // Verifikasi OTP jika disertakan (opsional)
+    if (otpCode && otpToken) {
+      const verification = verifyOtpCode(cleanEmail, otpCode, otpToken);
+      if (!verification.valid) {
+        return NextResponse.json(
+          { error: verification.message || 'Kode verifikasi OTP tidak valid.' },
+          { status: 400 }
+        );
+      }
     }
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
