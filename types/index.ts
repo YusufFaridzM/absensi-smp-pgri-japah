@@ -66,6 +66,8 @@ export interface TeacherAttendanceSummary {
   totalHadir: number;
   totalIzin: number;
   totalSakit: number;
+  totalBelumAbsen?: number;
+  guruHadirUnik?: number;
   persentaseKehadiran: number;
 }
 

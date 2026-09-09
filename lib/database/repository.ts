@@ -427,27 +427,48 @@ export const dbRepository = {
       queryFilter = { tanggal: getTodayDateString() };
     }
 
+    const allTeachers = await this.getAllUsers({ role: 'ALL' });
+    const totalGuru = allTeachers.length > 0 ? allTeachers.length : 0;
+
     const records = await this.getAllTeacherAttendance(queryFilter);
 
     let totalHadir = 0;
     let totalIzin = 0;
     let totalSakit = 0;
+    const uniquePresentUserIds = new Set<string>();
 
     records.forEach((r) => {
-      if (r.status === 'HADIR') totalHadir++;
-      else if (r.status === 'IZIN') totalIzin++;
-      else if (r.status === 'SAKIT') totalSakit++;
+      if (r.status === 'HADIR') {
+        totalHadir++;
+        uniquePresentUserIds.add(r.userId);
+      } else if (r.status === 'IZIN') {
+        totalIzin++;
+        uniquePresentUserIds.add(r.userId);
+      } else if (r.status === 'SAKIT') {
+        totalSakit++;
+        uniquePresentUserIds.add(r.userId);
+      }
     });
 
-    const totalPresensi = totalHadir + totalIzin + totalSakit;
-    const totalGuru = records.length > 0 ? records.length : 0;
-    const persentaseKehadiran = totalPresensi > 0 ? Math.round((totalHadir / totalPresensi) * 100) : 0;
+    const isDaily = !!queryFilter.tanggal;
+    const recordedCount = uniquePresentUserIds.size;
+    const totalBelumAbsen = isDaily ? Math.max(0, totalGuru - recordedCount) : 0;
+
+    let persentaseKehadiran = 0;
+    if (isDaily) {
+      persentaseKehadiran = totalGuru > 0 ? Math.round((totalHadir / totalGuru) * 100) : 0;
+    } else {
+      const totalPresensi = totalHadir + totalIzin + totalSakit;
+      persentaseKehadiran = totalPresensi > 0 ? Math.round((totalHadir / totalPresensi) * 100) : 0;
+    }
 
     return {
       totalGuru,
       totalHadir,
       totalIzin,
       totalSakit,
+      totalBelumAbsen,
+      guruHadirUnik: recordedCount,
       persentaseKehadiran,
     };
   },

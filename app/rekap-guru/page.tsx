@@ -28,18 +28,20 @@ import {
   BarChart3,
   ListOrdered,
   CalendarDays,
+  UserX,
+  Clock,
 } from 'lucide-react';
 
 export default function RekapGuruPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
 
-  // Periode Mode: 'bulanan' (default) atau 'harian'
+  // Periode Mode: 'bulanan' vs 'harian'
   const [periodeMode, setPeriodeMode] = useState<'bulanan' | 'harian'>('bulanan');
   const [bulan, setBulan] = useState<string>(getCurrentMonthString());
   const [tanggal, setTanggal] = useState<string>(getTodayDateString());
 
-  // View Mode: 'rekap' (agregasi guru) vs 'detail' (log harian)
+  // View Mode: 'rekap' (agregasi bulanan) vs 'detail' (log riwayat)
   const [viewMode, setViewMode] = useState<'rekap' | 'detail'>('rekap');
 
   // Master Guru & Staf
@@ -103,7 +105,7 @@ export default function RekapGuruPage() {
     }
   };
 
-  // Agregasi Bulanan Guru & Staf
+  // Agregasi Bulanan Guru & Staf (untuk Mode Bulanan)
   const teacherAggregations: TeacherAggregation[] = useMemo(() => {
     const map = new Map<string, TeacherAggregation>();
 
@@ -166,6 +168,20 @@ export default function RekapGuruPage() {
     return result.sort((a, b) => a.nama.localeCompare(b.nama));
   }, [allGuruList, teacherRecords, searchQuery]);
 
+  // Daftar Guru yang Belum Presensi pada Hari Terpilih (untuk Mode Harian)
+  const unrecordedTeachers = useMemo(() => {
+    if (periodeMode !== 'harian') return [];
+    const recordedIds = new Set(teacherRecords.map((r) => r.userId));
+    let pending = allGuruList.filter((g) => !recordedIds.has(g.id));
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      pending = pending.filter(
+        (g) => g.nama.toLowerCase().includes(q) || g.username.toLowerCase().includes(q)
+      );
+    }
+    return pending;
+  }, [periodeMode, teacherRecords, allGuruList, searchQuery]);
+
   // Handler Ekspor Excel Resmi (.xlsx)
   const handleExportExcelGuru = () => {
     if (teacherRecords.length === 0 && teacherAggregations.length === 0) {
@@ -204,7 +220,7 @@ export default function RekapGuruPage() {
         'Hadir (H)',
         'Izin (I)',
         'Sakit (S)',
-        'Total Hadir',
+        'Total Kehadiran',
         'Persentase Kehadiran (%)',
       ];
       const rows = teacherAggregations.map((t, i) => [
@@ -428,33 +444,56 @@ export default function RekapGuruPage() {
         </div>
       </div>
 
-      {/* SUMMARY STATS GURU */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
-        <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-3 text-center">
-          <span className="text-[10px] font-bold text-emerald-800 uppercase block">Guru Hadir</span>
-          <span className="text-lg font-black text-emerald-700">
-            {teacherSummary?.totalHadir || 0}
-          </span>
+      {/* SUMMARY STATS GURU: BERBEDA SECARA JELAS ANTARA BULANAN VS HARIAN */}
+      {isMonthly ? (
+        /* MODE BULANAN: Tampilkan total guru terdaftar vs akumulasi log kehadiran */
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-5">
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-slate-600 uppercase block">Total Guru</span>
+            <span className="text-lg font-black text-slate-900">{allGuruList.length} Orang</span>
+          </div>
+          <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-emerald-800 uppercase block">Total Log Hadir</span>
+            <span className="text-lg font-black text-emerald-700">{teacherSummary?.totalHadir || 0}x</span>
+          </div>
+          <div className="bg-blue-50 border border-blue-100 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-blue-800 uppercase block">Total Izin</span>
+            <span className="text-lg font-black text-blue-700">{teacherSummary?.totalIzin || 0}x</span>
+          </div>
+          <div className="bg-amber-50 border border-amber-100 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-amber-800 uppercase block">Total Sakit</span>
+            <span className="text-lg font-black text-amber-700">{teacherSummary?.totalSakit || 0}x</span>
+          </div>
+          <div className="col-span-2 sm:col-span-1 bg-indigo-50 border border-indigo-100 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-indigo-800 uppercase block">% Rata-rata</span>
+            <span className="text-lg font-black text-indigo-700">{teacherSummary?.persentaseKehadiran || 0}%</span>
+          </div>
         </div>
-        <div className="bg-blue-50 border border-blue-100 rounded-2xl p-3 text-center">
-          <span className="text-[10px] font-bold text-blue-800 uppercase block">Izin</span>
-          <span className="text-lg font-black text-blue-700">
-            {teacherSummary?.totalIzin || 0}
-          </span>
+      ) : (
+        /* MODE HARIAN: Tampilkan guru yang hadir hari ini, izin, sakit, dan yang belum absen */
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-5">
+          <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-emerald-800 uppercase block">Hadir Hari Ini</span>
+            <span className="text-lg font-black text-emerald-700">{teacherSummary?.totalHadir || 0} Guru</span>
+          </div>
+          <div className="bg-blue-50 border border-blue-100 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-blue-800 uppercase block">Izin</span>
+            <span className="text-lg font-black text-blue-700">{teacherSummary?.totalIzin || 0} Guru</span>
+          </div>
+          <div className="bg-amber-50 border border-amber-100 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-amber-800 uppercase block">Sakit</span>
+            <span className="text-lg font-black text-amber-700">{teacherSummary?.totalSakit || 0} Guru</span>
+          </div>
+          <div className="bg-rose-50 border border-rose-100 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-rose-800 uppercase block">Belum Presensi</span>
+            <span className="text-lg font-black text-rose-700">{teacherSummary?.totalBelumAbsen || 0} Guru</span>
+          </div>
+          <div className="col-span-2 sm:col-span-1 bg-indigo-50 border border-indigo-100 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-indigo-800 uppercase block">% Hari Ini</span>
+            <span className="text-lg font-black text-indigo-700">{teacherSummary?.persentaseKehadiran || 0}%</span>
+          </div>
         </div>
-        <div className="bg-amber-50 border border-amber-100 rounded-2xl p-3 text-center">
-          <span className="text-[10px] font-bold text-amber-800 uppercase block">Sakit</span>
-          <span className="text-lg font-black text-amber-700">
-            {teacherSummary?.totalSakit || 0}
-          </span>
-        </div>
-        <div className="bg-indigo-50 border border-indigo-100 rounded-2xl p-3 text-center">
-          <span className="text-[10px] font-bold text-indigo-800 uppercase block">% Kehadiran</span>
-          <span className="text-lg font-black text-indigo-700">
-            {teacherSummary?.persentaseKehadiran || 0}%
-          </span>
-        </div>
-      </div>
+      )}
 
       {/* TABLE / LIST CONTENT */}
       <div className="mb-6">
@@ -468,6 +507,7 @@ export default function RekapGuruPage() {
             </p>
           </div>
 
+          {/* Sub-tab hanya tampil pada Mode Bulanan (Rekap Agregat vs Log Riwayat) */}
           {isMonthly && (
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
               <button
@@ -492,128 +532,243 @@ export default function RekapGuruPage() {
                 }`}
               >
                 <ListOrdered className="w-3.5 h-3.5" />
-                <span>Log Harian ({teacherRecords.length})</span>
+                <span>Log Detail ({teacherRecords.length})</span>
               </button>
             </div>
           )}
         </div>
 
-        {/* Konten Data */}
-        {isMonthly && viewMode === 'rekap' ? (
-          teacherAggregations.length === 0 ? (
-            <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-sm">
-              <p className="text-xs font-bold text-slate-500">Tidak ada data guru ditemukan.</p>
-            </div>
+        {/* KONTEN MODE BULANAN */}
+        {isMonthly ? (
+          viewMode === 'rekap' ? (
+            teacherAggregations.length === 0 ? (
+              <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-sm">
+                <p className="text-xs font-bold text-slate-500">Tidak ada data guru ditemukan.</p>
+              </div>
+            ) : (
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="divide-y divide-slate-100">
+                  {teacherAggregations.map((item, idx) => (
+                    <div
+                      key={item.userId || idx}
+                      className="p-4 hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-black text-xs flex-shrink-0">
+                          {idx + 1}
+                        </div>
+                        <div>
+                          <h4 className="font-extrabold text-xs text-slate-900 leading-tight">
+                            {item.nama}
+                          </h4>
+                          <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
+                            {item.role === 'kepala_sekolah'
+                              ? 'Kepala Sekolah'
+                              : item.role === 'wali_kelas'
+                              ? 'Wali Kelas'
+                              : 'Guru Mapel'}{' '}
+                            • {item.username ? `NIP/ID: ${item.username}` : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap sm:justify-end">
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                          Hadir: {item.hadir}x
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200/60">
+                          Izin: {item.izin}x
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200/60">
+                          Sakit: {item.sakit}x
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-slate-900 text-white shadow-sm">
+                          {item.persentase}%
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
           ) : (
+            /* Log Harian Bulanan */
             <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
               <div className="divide-y divide-slate-100">
-                {teacherAggregations.map((item, idx) => (
+                {teacherRecords.map((item, index) => (
                   <div
-                    key={item.userId || idx}
-                    className="p-4 hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    key={item.id || index}
+                    className="p-4 flex items-center justify-between hover:bg-slate-50/80 transition"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-black text-xs flex-shrink-0">
-                        {idx + 1}
+                      <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                        {index + 1}
                       </div>
                       <div>
                         <h4 className="font-extrabold text-xs text-slate-900 leading-tight">
                           {item.nama}
                         </h4>
-                        <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
-                          {item.role === 'kepala_sekolah'
-                            ? 'Kepala Sekolah'
-                            : item.role === 'wali_kelas'
-                            ? 'Wali Kelas'
-                            : 'Guru Mapel'}{' '}
-                          • {item.username ? `NIP/ID: ${item.username}` : ''}
+                        <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                          <span className="font-semibold text-slate-700">
+                            {item.role === 'kepala_sekolah'
+                              ? 'Kepala Sekolah'
+                              : item.role === 'wali_kelas'
+                              ? 'Wali Kelas'
+                              : 'Guru Mapel'}
+                          </span>
+                          {item.username ? ` • NIP/ID: ${item.username}` : ''} •{' '}
+                          <span className="text-slate-600 font-semibold">{item.tanggal}</span> •{' '}
+                          <span className="font-bold text-slate-800">
+                            {item.waktu?.slice(0, 5)} WIB
+                          </span>
                         </p>
+                        {item.keterangan && (
+                          <p className="text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md inline-block mt-1 italic">
+                            &quot;{item.keterangan}&quot;
+                          </p>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 flex-wrap sm:justify-end">
-                      <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                        Hadir: {item.hadir}
-                      </span>
-                      <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200/60">
-                        Izin: {item.izin}
-                      </span>
-                      <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200/60">
-                        Sakit: {item.sakit}
-                      </span>
-                      <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-slate-900 text-white shadow-sm">
-                        {item.persentase}%
-                      </span>
-                    </div>
+                    <span
+                      className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                        item.status === 'HADIR'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                          : item.status === 'IZIN'
+                          ? 'bg-blue-50 text-blue-700 border border-blue-200/60'
+                          : 'bg-amber-50 text-amber-700 border border-amber-200/60'
+                      }`}
+                    >
+                      {item.status}
+                    </span>
                   </div>
                 ))}
               </div>
             </div>
           )
-        ) : teacherRecords.length === 0 ? (
-          <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-sm">
-            <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto mb-3">
-              <UserCheck className="w-6 h-6" />
-            </div>
-            <p className="text-xs font-bold text-slate-700 mb-1">
-              Belum ada presensi guru pada periode ini
-            </p>
-            <p className="text-[11px] text-slate-400">
-              Data otomatis tercatat saat guru memindai QR Code di layar Admin.
-            </p>
-          </div>
         ) : (
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="divide-y divide-slate-100">
-              {teacherRecords.map((item, index) => (
-                <div
-                  key={item.id || index}
-                  className="p-4 flex items-center justify-between hover:bg-slate-50/80 transition"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
-                      {index + 1}
-                    </div>
-                    <div>
-                      <h4 className="font-extrabold text-xs text-slate-900 leading-tight">
-                        {item.nama}
-                      </h4>
-                      <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                        <span className="font-semibold text-slate-700">
-                          {item.role === 'kepala_sekolah'
-                            ? 'Kepala Sekolah'
-                            : item.role === 'wali_kelas'
-                            ? 'Wali Kelas'
-                            : 'Guru Mapel'}
-                        </span>
-                        {item.username ? ` • NIP/ID: ${item.username}` : ''} •{' '}
-                        {item.tanggal ? `${item.tanggal} • ` : ''}
-                        <span className="font-bold text-slate-800">
-                          {item.waktu?.slice(0, 5)} WIB
-                        </span>
-                      </p>
-                      {item.keterangan && (
-                        <p className="text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md inline-block mt-1 italic">
-                          &quot;{item.keterangan}&quot;
-                        </p>
-                      )}
-                    </div>
-                  </div>
+          /* KONTEN MODE HARIAN: Menampilkan guru yang hadir pada hari ini + guru yang belum hadir */
+          <div className="space-y-4">
+            {/* Daftar Guru yang Sudah Hadir / Izin / Sakit Hari Ini */}
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="bg-slate-50/80 px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                <span className="text-xs font-black text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                  <UserCheck className="w-4 h-4 text-emerald-600" />
+                  Presensi Masuk Hari Ini ({teacherRecords.length} Guru)
+                </span>
+                <span className="text-[11px] font-bold text-slate-400">
+                  {formatTanggalIndo(tanggal)}
+                </span>
+              </div>
 
-                  <span
-                    className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                      item.status === 'HADIR'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
-                        : item.status === 'IZIN'
-                        ? 'bg-blue-50 text-blue-700 border border-blue-200/60'
-                        : 'bg-amber-50 text-amber-700 border border-amber-200/60'
-                    }`}
-                  >
-                    {item.status}
+              {teacherRecords.length === 0 ? (
+                <div className="p-8 text-center">
+                  <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto mb-3">
+                    <UserCheck className="w-6 h-6" />
+                  </div>
+                  <p className="text-xs font-bold text-slate-700 mb-1">
+                    Belum ada guru yang presensi pada tanggal ini
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    Data otomatis tercatat saat guru memindai QR Code di layar Admin.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {teacherRecords.map((item, index) => (
+                    <div
+                      key={item.id || index}
+                      className="p-4 flex items-center justify-between hover:bg-slate-50/80 transition"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                          {index + 1}
+                        </div>
+                        <div>
+                          <h4 className="font-extrabold text-xs text-slate-900 leading-tight">
+                            {item.nama}
+                          </h4>
+                          <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                            <span className="font-semibold text-slate-700">
+                              {item.role === 'kepala_sekolah'
+                                ? 'Kepala Sekolah'
+                                : item.role === 'wali_kelas'
+                                ? 'Wali Kelas'
+                                : 'Guru Mapel'}
+                            </span>
+                            {item.username ? ` • NIP/ID: ${item.username}` : ''} • Pukul{' '}
+                            <span className="font-bold text-slate-800">
+                              {item.waktu?.slice(0, 5)} WIB
+                            </span>
+                          </p>
+                          {item.keterangan && (
+                            <p className="text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md inline-block mt-1 italic">
+                              &quot;{item.keterangan}&quot;
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <span
+                        className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                          item.status === 'HADIR'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                            : item.status === 'IZIN'
+                            ? 'bg-blue-50 text-blue-700 border border-blue-200/60'
+                            : 'bg-amber-50 text-amber-700 border border-amber-200/60'
+                        }`}
+                      >
+                        {item.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Daftar Guru yang Belum Presensi Hari Ini */}
+            {unrecordedTeachers.length > 0 && (
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="bg-rose-50/50 px-4 py-3 border-b border-rose-100 flex items-center justify-between">
+                  <span className="text-xs font-black text-rose-700 uppercase tracking-wide flex items-center gap-1.5">
+                    <UserX className="w-4 h-4 text-rose-500" />
+                    Belum Presensi Hari Ini ({unrecordedTeachers.length} Guru)
                   </span>
                 </div>
-              ))}
-            </div>
+
+                <div className="divide-y divide-slate-100">
+                  {unrecordedTeachers.map((item, index) => (
+                    <div
+                      key={item.id || index}
+                      className="p-3.5 px-4 flex items-center justify-between hover:bg-slate-50/50 transition opacity-80"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                          {index + 1}
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-xs text-slate-800 leading-tight">
+                            {item.nama}
+                          </h4>
+                          <p className="text-[10px] text-slate-400 font-semibold mt-0.5">
+                            {item.role === 'kepala_sekolah'
+                              ? 'Kepala Sekolah'
+                              : item.role === 'wali_kelas'
+                              ? 'Wali Kelas'
+                              : 'Guru Mapel'}{' '}
+                            • NIP/ID: {item.username}
+                          </p>
+                        </div>
+                      </div>
+
+                      <span className="px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
+                        Belum Presensi
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
