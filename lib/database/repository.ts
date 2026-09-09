@@ -6,7 +6,7 @@ import {
   TeacherAttendanceRecord,
   TeacherAttendanceSummary,
 } from '@/types';
-import { getTodayDateString, getCurrentTimeString } from '../utils/helper';
+import { getTodayDateString, getCurrentTimeString, getMonthDateRange } from '../utils/helper';
 import { createClient } from '../supabase/client';
 
 // Helper to map DB Student to App Siswa
@@ -301,7 +301,8 @@ export const dbRepository = {
       if (filter?.tanggal) {
         query = query.eq('date', filter.tanggal);
       } else if (filter?.bulan) {
-        query = query.gte('date', `${filter.bulan}-01`).lte('date', `${filter.bulan}-31`);
+        const { startDate, endDate } = getMonthDateRange(filter.bulan);
+        query = query.gte('date', startDate).lte('date', endDate);
       } else {
         query = query.eq('date', getTodayDateString());
       }
@@ -335,7 +336,8 @@ export const dbRepository = {
         if (filter?.tanggal) {
           rawQuery = rawQuery.eq('date', filter.tanggal);
         } else if (filter?.bulan) {
-          rawQuery = rawQuery.gte('date', `${filter.bulan}-01`).lte('date', `${filter.bulan}-31`);
+          const { startDate, endDate } = getMonthDateRange(filter.bulan);
+          rawQuery = rawQuery.gte('date', startDate).lte('date', endDate);
         } else {
           rawQuery = rawQuery.eq('date', getTodayDateString());
         }
@@ -468,7 +470,8 @@ export const dbRepository = {
     if (filter?.tanggal) {
       query = query.eq('date', filter.tanggal);
     } else if (filter?.bulan) {
-      query = query.gte('date', `${filter.bulan}-01`).lte('date', `${filter.bulan}-31`);
+      const { startDate, endDate } = getMonthDateRange(filter.bulan);
+      query = query.gte('date', startDate).lte('date', endDate);
     }
     
     if (filter?.kelas && filter.kelas !== 'ALL') {

@@ -940,7 +940,7 @@ export default function RekapPage() {
                 Belum ada presensi guru pada periode ini
               </p>
               <p className="text-[11px] text-slate-400">
-                Data tercatat saat guru memindai QR Code di layar Kepala Sekolah.
+                Data tercatat saat guru memindai QR Code di layar Admin.
               </p>
             </div>
           ) : (

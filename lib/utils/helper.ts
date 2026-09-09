@@ -23,6 +23,21 @@ export function getTodayDateString(): string {
   }
 }
 
+export function getMonthDateRange(yearMonth: string): { startDate: string; endDate: string } {
+  if (!yearMonth) {
+    const today = getTodayDateString();
+    return { startDate: today, endDate: today };
+  }
+  const parts = yearMonth.split('-');
+  const y = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  // new Date(y, m, 0) menghasilkan tanggal terakhir bulan m (misal: 30 untuk Sept, 28/29 untuk Feb)
+  const lastDay = new Date(y, m, 0).getDate();
+  const startDate = `${yearMonth}-01`;
+  const endDate = `${yearMonth}-${String(lastDay).padStart(2, '0')}`;
+  return { startDate, endDate };
+}
+
 export function getCurrentMonthString(): string {
   try {
     const formatted = new Intl.DateTimeFormat('en-CA', {
