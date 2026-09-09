@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getAuthSession } from '@/lib/auth/session';
 import { dbRepository } from '@/lib/database/repository';
@@ -10,14 +10,27 @@ import {
   AttendanceSummary,
   TeacherAttendanceRecord,
   TeacherAttendanceSummary,
+  Siswa,
 } from '@/types';
 import Header from '@/components/layout/Header';
 import AttendanceTable from '@/components/attendance/AttendanceTable';
-import { getTodayDateString, formatTanggalIndo } from '@/lib/utils/helper';
+import {
+  getTodayDateString,
+  getCurrentMonthString,
+  formatTanggalIndo,
+  formatBulanIndo,
+} from '@/lib/utils/helper';
+import {
+  exportRekapSiswaToExcel,
+  exportRekapGuruToExcel,
+  downloadCsvWithBom,
+  StudentAggregation,
+  TeacherAggregation,
+} from '@/lib/utils/exportHelper';
 import {
   Calendar,
   Filter,
-  FileText,
+  FileSpreadsheet,
   Search,
   Download,
   Users,
@@ -25,12 +38,29 @@ import {
   GraduationCap,
   Clock,
   Sparkles,
+  BarChart3,
+  ListOrdered,
+  CalendarDays,
+  CheckCircle2,
+  FileText,
 } from 'lucide-react';
 
 export default function RekapPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState<'siswa' | 'guru'>('siswa');
+
+  // Mode Periode: 'bulanan' (default) atau 'harian'
+  const [periodeMode, setPeriodeMode] = useState<'bulanan' | 'harian'>('bulanan');
+  const [bulan, setBulan] = useState<string>(getCurrentMonthString());
+  const [tanggal, setTanggal] = useState<string>(getTodayDateString());
+
+  // View Mode: 'rekap' (Tabel Ringkasan Agregasi) atau 'detail' (Log Transaksi Harian)
+  const [viewMode, setViewMode] = useState<'rekap' | 'detail'>('rekap');
+
+  // Master Data untuk pemetaan rekap bulanan
+  const [allSiswaList, setAllSiswaList] = useState<Siswa[]>([]);
+  const [allGuruList, setAllGuruList] = useState<User[]>([]);
 
   // Data Siswa
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
@@ -41,7 +71,6 @@ export default function RekapPage() {
   const [teacherSummary, setTeacherSummary] = useState<TeacherAttendanceSummary | null>(null);
 
   // Filters
-  const [tanggal, setTanggal] = useState<string>(getTodayDateString());
   const [selectedKelas, setSelectedKelas] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -67,107 +96,358 @@ export default function RekapPage() {
         session.role === 'wali_kelas' && session.kelasWali ? session.kelasWali : 'ALL';
       setSelectedKelas(initialKelas);
 
-      // Default jika kepala sekolah buka rekap guru lebih dulu atau siswa
-      loadData(getTodayDateString(), initialKelas, 'ALL', '');
+      // Load master siswa & guru
+      try {
+        const [siswaRes, guruRes] = await Promise.all([
+          dbRepository.getAllSiswa(initialKelas),
+          dbRepository.getAllUsers({ role: 'ALL' }),
+        ]);
+        setAllSiswaList(siswaRes);
+        setAllGuruList(guruRes);
+      } catch (err) {
+        console.error('Error loading master data:', err);
+      }
+
+      // Default load bulanan
+      loadData('bulanan', getCurrentMonthString(), getTodayDateString(), initialKelas, 'ALL', '');
     }
     loadSession();
   }, [router]);
 
   const loadData = async (
+    mode: 'bulanan' | 'harian',
+    bln: string,
     tgl: string,
     kelas: string,
     stat: string,
     search: string
   ) => {
+    const filterSiswa = mode === 'bulanan'
+      ? { bulan: bln, kelas, status: stat, search }
+      : { tanggal: tgl, kelas, status: stat, search };
+
+    const summaryArg = mode === 'bulanan'
+      ? { bulan: bln, kelas }
+      : { tanggal: tgl, kelas };
+
     // Load data siswa
-    const siswaData = await dbRepository.getAttendanceRecords({
-      tanggal: tgl,
-      kelas: kelas,
-      status: stat,
-      search: search,
-    });
-    const siswaSum = await dbRepository.getSummary(tgl, kelas);
+    const siswaData = await dbRepository.getAttendanceRecords(filterSiswa);
+    const siswaSum = await dbRepository.getSummary(summaryArg);
     setRecords(siswaData);
     setSummary(siswaSum);
 
+    // Refresh daftar master siswa kelas terkait jika berubah
+    const currentStudents = await dbRepository.getAllSiswa(kelas);
+    setAllSiswaList(currentStudents);
+
     // Load data guru
-    const guruData = await dbRepository.getAllTeacherAttendance({
-      tanggal: tgl,
-      status: stat,
-      search: search,
-    });
-    const guruSum = await dbRepository.getTeacherSummary(tgl);
+    const filterGuru = mode === 'bulanan'
+      ? { bulan: bln, status: stat, search }
+      : { tanggal: tgl, status: stat, search };
+
+    const teacherSumArg = mode === 'bulanan'
+      ? { bulan: bln }
+      : { tanggal: tgl };
+
+    const guruData = await dbRepository.getAllTeacherAttendance(filterGuru);
+    const guruSum = await dbRepository.getTeacherSummary(teacherSumArg);
     setTeacherRecords(guruData);
     setTeacherSummary(guruSum);
   };
 
-  const handleExportCsvSiswa = () => {
-    if (records.length === 0) {
+  // Agregasi Bulanan Siswa (Hadir, Izin, Sakit, Alpa, Total, % Kehadiran)
+  const studentAggregations: StudentAggregation[] = useMemo(() => {
+    // Siapkan map dari master siswa
+    const map = new Map<string, StudentAggregation>();
+
+    allSiswaList.forEach((s) => {
+      map.set(s.id, {
+        siswaId: s.id,
+        nisn: s.nisn,
+        nama: s.nama,
+        kelas: s.kelas,
+        hadir: 0,
+        izin: 0,
+        sakit: 0,
+        alpa: 0,
+        totalHadir: 0,
+        totalPresensi: 0,
+        persentase: 0,
+      });
+    });
+
+    // Hitung berdasarkan log presensi yang dimuat
+    records.forEach((r) => {
+      let item = map.get(r.siswaId);
+      if (!item) {
+        // Fallback jika ada catatan siswa yang belum di master
+        item = {
+          siswaId: r.siswaId,
+          nisn: r.nisn,
+          nama: r.nama,
+          kelas: r.kelas,
+          hadir: 0,
+          izin: 0,
+          sakit: 0,
+          alpa: 0,
+          totalHadir: 0,
+          totalPresensi: 0,
+          persentase: 0,
+        };
+        map.set(r.siswaId, item);
+      }
+
+      if (r.status === 'HADIR') item.hadir++;
+      else if (r.status === 'IZIN') item.izin++;
+      else if (r.status === 'SAKIT') item.sakit++;
+      else if (r.status === 'ALPA') item.alpa++;
+    });
+
+    // Hitung persentase
+    const result: StudentAggregation[] = Array.from(map.values()).map((s) => {
+      const total = s.hadir + s.izin + s.sakit + s.alpa;
+      const persentase = total > 0 ? Math.round((s.hadir / total) * 100) : 0;
+      return {
+        ...s,
+        totalHadir: s.hadir,
+        totalPresensi: total,
+        persentase,
+      };
+    });
+
+    // Filter jika ada pencarian nama / NISN
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      return result.filter(
+        (s) => s.nama.toLowerCase().includes(q) || s.nisn.toLowerCase().includes(q)
+      );
+    }
+
+    return result.sort((a, b) => a.nama.localeCompare(b.nama));
+  }, [allSiswaList, records, searchQuery]);
+
+  // Agregasi Bulanan Guru & Staf
+  const teacherAggregations: TeacherAggregation[] = useMemo(() => {
+    const map = new Map<string, TeacherAggregation>();
+
+    allGuruList.forEach((g) => {
+      map.set(g.id, {
+        userId: g.id,
+        nama: g.nama,
+        username: g.username,
+        role: g.role,
+        hadir: 0,
+        izin: 0,
+        sakit: 0,
+        totalHadir: 0,
+        totalPresensi: 0,
+        persentase: 0,
+      });
+    });
+
+    teacherRecords.forEach((r) => {
+      let item = map.get(r.userId);
+      if (!item) {
+        item = {
+          userId: r.userId,
+          nama: r.nama,
+          username: r.username,
+          role: r.role,
+          hadir: 0,
+          izin: 0,
+          sakit: 0,
+          totalHadir: 0,
+          totalPresensi: 0,
+          persentase: 0,
+        };
+        map.set(r.userId, item);
+      }
+
+      if (r.status === 'HADIR') item.hadir++;
+      else if (r.status === 'IZIN') item.izin++;
+      else if (r.status === 'SAKIT') item.sakit++;
+    });
+
+    const result: TeacherAggregation[] = Array.from(map.values()).map((t) => {
+      const total = t.hadir + t.izin + t.sakit;
+      const persentase = total > 0 ? Math.round((t.hadir / total) * 100) : 0;
+      return {
+        ...t,
+        totalHadir: t.hadir,
+        totalPresensi: total,
+        persentase,
+      };
+    });
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      return result.filter(
+        (t) => t.nama.toLowerCase().includes(q) || t.username.toLowerCase().includes(q)
+      );
+    }
+
+    return result.sort((a, b) => a.nama.localeCompare(b.nama));
+  }, [allGuruList, teacherRecords, searchQuery]);
+
+  // Handler Ekspor Excel Resmi (.xlsx)
+  const handleExportExcelSiswa = () => {
+    if (records.length === 0 && studentAggregations.length === 0) {
       alert('Tidak ada data presensi siswa untuk diekspor.');
       return;
     }
 
-    const headers = ['No', 'Tanggal', 'Waktu', 'NISN', 'Nama Siswa', 'Kelas', 'Status', 'Keterangan', 'Dicatat Oleh'];
-    const rows = records.map((r, i) => [
-      i + 1,
-      r.tanggal,
-      r.waktu,
-      `'${r.nisn}`,
-      `"${r.nama}"`,
-      r.kelas,
-      r.status,
-      `"${r.keterangan || '-'}"`,
-      `"${r.recordedBy}"`,
-    ]);
+    const isMonthly = periodeMode === 'bulanan';
+    const periodeLabel = isMonthly ? formatBulanIndo(bulan) : formatTanggalIndo(tanggal);
+    const kelasLabel = selectedKelas === 'ALL' ? 'Semua Kelas' : `Kelas ${selectedKelas}`;
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `Rekap_Absensi_Siswa_SMP_PGRI_Japah_${tanggal}_Kelas_${selectedKelas}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportRekapSiswaToExcel({
+      records,
+      aggregations: studentAggregations,
+      periodeLabel,
+      kelasLabel,
+      isMonthly,
+    });
   };
 
-  const handleExportCsvGuru = () => {
-    if (teacherRecords.length === 0) {
+  const handleExportExcelGuru = () => {
+    if (teacherRecords.length === 0 && teacherAggregations.length === 0) {
       alert('Tidak ada data presensi guru untuk diekspor.');
       return;
     }
 
-    const headers = ['No', 'Tanggal', 'Jam Masuk', 'Nama Guru / Staf', 'NIP / Username', 'Jabatan / Role', 'Status', 'Keterangan'];
-    const rows = teacherRecords.map((r, i) => [
-      i + 1,
-      r.tanggal,
-      r.waktu,
-      `"${r.nama}"`,
-      `'${r.username}`,
-      r.role,
-      r.status,
-      `"${r.keterangan || '-'}"`,
-    ]);
+    const isMonthly = periodeMode === 'bulanan';
+    const periodeLabel = isMonthly ? formatBulanIndo(bulan) : formatTanggalIndo(tanggal);
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    exportRekapGuruToExcel({
+      records: teacherRecords,
+      aggregations: teacherAggregations,
+      periodeLabel,
+      isMonthly,
+    });
+  };
 
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `Rekap_Presensi_Guru_SMP_PGRI_Japah_${tanggal}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  // Handler Ekspor CSV dengan UTF-8 BOM & Delimiter Titik Koma (;)
+  const handleExportCsvSiswa = () => {
+    if (records.length === 0 && studentAggregations.length === 0) {
+      alert('Tidak ada data presensi siswa untuk diekspor.');
+      return;
+    }
+
+    const isMonthly = periodeMode === 'bulanan';
+    const periodeLabel = isMonthly ? bulan : tanggal;
+    const kelasLabel = selectedKelas === 'ALL' ? 'Semua_Kelas' : `Kelas_${selectedKelas}`;
+    const filename = `Rekap_Presensi_Siswa_${periodeLabel}_${kelasLabel}.csv`;
+
+    if (isMonthly) {
+      const headers = [
+        'No',
+        'NISN',
+        'Nama Siswa',
+        'Kelas',
+        'Hadir (H)',
+        'Izin (I)',
+        'Sakit (S)',
+        'Alpa (A)',
+        'Total Kehadiran',
+        'Persentase Kehadiran (%)',
+      ];
+      const rows = studentAggregations.map((s, i) => [
+        i + 1,
+        s.nisn,
+        s.nama,
+        s.kelas,
+        s.hadir,
+        s.izin,
+        s.sakit,
+        s.alpa,
+        s.hadir,
+        `${s.persentase}%`,
+      ]);
+      downloadCsvWithBom(filename, headers, rows);
+    } else {
+      const headers = [
+        'No',
+        'Tanggal',
+        'Waktu',
+        'NISN',
+        'Nama Siswa',
+        'Kelas',
+        'Status',
+        'Keterangan',
+        'Dicatat Oleh',
+      ];
+      const rows = records.map((r, i) => [
+        i + 1,
+        r.tanggal,
+        r.waktu,
+        r.nisn,
+        r.nama,
+        r.kelas,
+        r.status,
+        r.keterangan || '-',
+        r.recordedBy || 'Sistem',
+      ]);
+      downloadCsvWithBom(filename, headers, rows);
+    }
+  };
+
+  const handleExportCsvGuru = () => {
+    if (teacherRecords.length === 0 && teacherAggregations.length === 0) {
+      alert('Tidak ada data presensi guru untuk diekspor.');
+      return;
+    }
+
+    const isMonthly = periodeMode === 'bulanan';
+    const periodeLabel = isMonthly ? bulan : tanggal;
+    const filename = `Rekap_Presensi_Guru_${periodeLabel}.csv`;
+
+    if (isMonthly) {
+      const headers = [
+        'No',
+        'Nama Guru / Staf',
+        'NIP / Username',
+        'Jabatan / Peran',
+        'Hadir (H)',
+        'Izin (I)',
+        'Sakit (S)',
+        'Total Hadir',
+        'Persentase Kehadiran (%)',
+      ];
+      const rows = teacherAggregations.map((t, i) => [
+        i + 1,
+        t.nama,
+        t.username,
+        t.role,
+        t.hadir,
+        t.izin,
+        t.sakit,
+        t.hadir,
+        `${t.persentase}%`,
+      ]);
+      downloadCsvWithBom(filename, headers, rows);
+    } else {
+      const headers = [
+        'No',
+        'Tanggal',
+        'Jam Masuk',
+        'Nama Guru / Staf',
+        'NIP / Username',
+        'Jabatan / Peran',
+        'Status',
+        'Keterangan',
+      ];
+      const rows = teacherRecords.map((r, i) => [
+        i + 1,
+        r.tanggal,
+        r.waktu,
+        r.nama,
+        r.username,
+        r.role,
+        r.status,
+        r.keterangan || '-',
+      ]);
+      downloadCsvWithBom(filename, headers, rows);
+    }
   };
 
   if (!user) {
@@ -179,18 +459,19 @@ export default function RekapPage() {
     );
   }
 
-  const isAdmin = user.role === 'admin' || user.role === 'kepala_sekolah' || user.isAdmin;
   const currentTab = activeTab;
+  const isMonthly = periodeMode === 'bulanan';
+  const periodeText = isMonthly ? formatBulanIndo(bulan) : formatTanggalIndo(tanggal);
 
   return (
-    <div className="py-4 px-4 max-w-md md:max-w-2xl mx-auto animate-fade-in pb-24">
+    <div className="py-4 px-4 max-w-md md:max-w-3xl mx-auto animate-fade-in pb-24">
       <Header
         user={user}
         title="Rekapitulasi Presensi"
         subtitle="Laporan & Riwayat Kehadiran Sekolah"
       />
 
-      {/* Tab Switcher: Presensi Siswa vs Presensi Guru & Staf */}
+      {/* Tab Switcher: Siswa vs Guru */}
       <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm mb-4">
         <button
           type="button"
@@ -217,9 +498,13 @@ export default function RekapPage() {
           <UserCheck className="w-4 h-4" />
           <span>Presensi Guru & Staf</span>
           {teacherRecords.length > 0 && (
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              activeTab === 'guru' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'
-            }`}>
+            <span
+              className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                activeTab === 'guru'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-indigo-100 text-indigo-700'
+              }`}
+            >
               {teacherRecords.length}
             </span>
           )}
@@ -227,36 +512,105 @@ export default function RekapPage() {
       </div>
 
       {/* Filter Box */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+      <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-5 space-y-4">
+        {/* Header Filter & Tombol Ekspor */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-blue-600" />
-            Filter {currentTab === 'siswa' ? 'Presensi Siswa' : 'Presensi Guru'}
-          </span>
+            <span className="text-xs font-black text-slate-800 uppercase tracking-wide">
+              Filter {currentTab === 'siswa' ? 'Siswa' : 'Guru'} • {periodeText}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={currentTab === 'siswa' ? handleExportExcelSiswa : handleExportExcelGuru}
+              className="text-xs font-extrabold text-white flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 rounded-xl transition shadow-sm cursor-pointer"
+              title="Unduh file Excel (.xlsx) rapi dan terbagi per kolom"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Ekspor Excel</span>
+            </button>
+
+            <button
+              onClick={currentTab === 'siswa' ? handleExportCsvSiswa : handleExportCsvGuru}
+              className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-2.5 py-2 rounded-xl transition cursor-pointer"
+              title="Unduh file CSV dengan pemisah titik koma"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>CSV</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Switcher Mode Periode: Bulanan vs Harian */}
+        <div className="flex items-center gap-2 p-1 bg-slate-100/90 rounded-2xl w-fit">
           <button
-            onClick={currentTab === 'siswa' ? handleExportCsvSiswa : handleExportCsvGuru}
-            className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 bg-blue-50 px-3 py-1.5 rounded-xl transition cursor-pointer"
+            type="button"
+            onClick={() => {
+              setPeriodeMode('bulanan');
+              loadData('bulanan', bulan, tanggal, selectedKelas, selectedStatus, searchQuery);
+            }}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer ${
+              periodeMode === 'bulanan'
+                ? 'bg-white text-blue-600 shadow-sm'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
           >
-            <Download className="w-3.5 h-3.5" />
-            Ekspor CSV
+            <CalendarRangeIcon className="w-3.5 h-3.5" />
+            <span>Rekap Bulanan</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPeriodeMode('harian');
+              loadData('harian', bulan, tanggal, selectedKelas, selectedStatus, searchQuery);
+            }}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer ${
+              periodeMode === 'harian'
+                ? 'bg-white text-blue-600 shadow-sm'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <CalendarDays className="w-3.5 h-3.5" />
+            <span>Rekap Harian</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">
-              Tanggal Presensi
-            </label>
-            <input
-              type="date"
-              value={tanggal}
-              onChange={(e) => {
-                setTanggal(e.target.value);
-                loadData(e.target.value, selectedKelas, selectedStatus, searchQuery);
-              }}
-              className="w-full h-11 px-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none"
-            />
-          </div>
+        {/* Input Periode & Kelas */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {periodeMode === 'bulanan' ? (
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                Pilih Bulan Presensi
+              </label>
+              <input
+                type="month"
+                value={bulan}
+                onChange={(e) => {
+                  setBulan(e.target.value);
+                  loadData('bulanan', e.target.value, tanggal, selectedKelas, selectedStatus, searchQuery);
+                }}
+                className="w-full h-11 px-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 transition"
+              />
+            </div>
+          ) : (
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                Pilih Tanggal Presensi
+              </label>
+              <input
+                type="date"
+                value={tanggal}
+                onChange={(e) => {
+                  setTanggal(e.target.value);
+                  loadData('harian', bulan, e.target.value, selectedKelas, selectedStatus, searchQuery);
+                }}
+                className="w-full h-11 px-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 transition"
+              />
+            </div>
+          )}
 
           {currentTab === 'siswa' ? (
             <div>
@@ -265,9 +619,9 @@ export default function RekapPage() {
                 value={selectedKelas}
                 onChange={(e) => {
                   setSelectedKelas(e.target.value);
-                  loadData(tanggal, e.target.value, selectedStatus, searchQuery);
+                  loadData(periodeMode, bulan, tanggal, e.target.value, selectedStatus, searchQuery);
                 }}
-                className="w-full h-11 px-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none"
+                className="w-full h-11 px-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 transition"
               >
                 <option value="ALL">Semua Kelas (7, 8, 9)</option>
                 <option value="7">Kelas 7</option>
@@ -282,9 +636,9 @@ export default function RekapPage() {
                 value={selectedStatus}
                 onChange={(e) => {
                   setSelectedStatus(e.target.value);
-                  loadData(tanggal, selectedKelas, e.target.value, searchQuery);
+                  loadData(periodeMode, bulan, tanggal, selectedKelas, e.target.value, searchQuery);
                 }}
-                className="w-full h-11 px-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none"
+                className="w-full h-11 px-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 transition"
               >
                 <option value="ALL">Semua Status</option>
                 <option value="HADIR">Hadir</option>
@@ -295,17 +649,18 @@ export default function RekapPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {/* Input Status & Search */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {currentTab === 'siswa' && (
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Status</label>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Status Kehadiran</label>
               <select
                 value={selectedStatus}
                 onChange={(e) => {
                   setSelectedStatus(e.target.value);
-                  loadData(tanggal, selectedKelas, e.target.value, searchQuery);
+                  loadData(periodeMode, bulan, tanggal, selectedKelas, e.target.value, searchQuery);
                 }}
-                className="w-full h-11 px-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none"
+                className="w-full h-11 px-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 transition"
               >
                 <option value="ALL">Semua Status</option>
                 <option value="HADIR">Hadir</option>
@@ -318,7 +673,7 @@ export default function RekapPage() {
 
           <div className={currentTab === 'guru' ? 'sm:col-span-2' : ''}>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">
-              {currentTab === 'siswa' ? 'Cari Nama Siswa' : 'Cari Nama Guru / NIP'}
+              {currentTab === 'siswa' ? 'Cari Nama Siswa / NISN' : 'Cari Nama Guru / NIP'}
             </label>
             <div className="relative">
               <input
@@ -326,10 +681,10 @@ export default function RekapPage() {
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
-                  loadData(tanggal, selectedKelas, selectedStatus, e.target.value);
+                  loadData(periodeMode, bulan, tanggal, selectedKelas, selectedStatus, e.target.value);
                 }}
-                placeholder={currentTab === 'siswa' ? 'Ketik nama siswa...' : 'Ketik nama guru atau NIP...'}
-                className="w-full h-11 pl-9 pr-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none"
+                placeholder={currentTab === 'siswa' ? 'Ketik nama siswa atau NISN...' : 'Ketik nama guru atau NIP...'}
+                className="w-full h-11 pl-9 pr-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 transition"
               />
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-4" />
             </div>
@@ -339,26 +694,30 @@ export default function RekapPage() {
 
       {/* SUMMARY STATS */}
       {currentTab === 'siswa' ? (
-        <div className="grid grid-cols-4 gap-2 mb-4">
-          <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-2.5 text-center">
-            <span className="text-[10px] font-bold text-emerald-800 uppercase block">Hadir</span>
-            <span className="text-base font-black text-emerald-700">{summary?.totalHadir || 0}</span>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-5">
+          <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-emerald-800 uppercase block">Total Hadir</span>
+            <span className="text-lg font-black text-emerald-700">{summary?.totalHadir || 0}</span>
           </div>
-          <div className="bg-blue-50 border border-blue-100 rounded-2xl p-2.5 text-center">
+          <div className="bg-blue-50 border border-blue-100 rounded-2xl p-3 text-center">
             <span className="text-[10px] font-bold text-blue-800 uppercase block">Izin</span>
-            <span className="text-base font-black text-blue-700">{summary?.totalIzin || 0}</span>
+            <span className="text-lg font-black text-blue-700">{summary?.totalIzin || 0}</span>
           </div>
-          <div className="bg-amber-50 border border-amber-100 rounded-2xl p-2.5 text-center">
+          <div className="bg-amber-50 border border-amber-100 rounded-2xl p-3 text-center">
             <span className="text-[10px] font-bold text-amber-800 uppercase block">Sakit</span>
-            <span className="text-base font-black text-amber-700">{summary?.totalSakit || 0}</span>
+            <span className="text-lg font-black text-amber-700">{summary?.totalSakit || 0}</span>
           </div>
-          <div className="bg-rose-50 border border-rose-100 rounded-2xl p-2.5 text-center">
+          <div className="bg-rose-50 border border-rose-100 rounded-2xl p-3 text-center">
             <span className="text-[10px] font-bold text-rose-800 uppercase block">Alpa</span>
-            <span className="text-base font-black text-rose-700">{summary?.totalAlpa || 0}</span>
+            <span className="text-lg font-black text-rose-700">{summary?.totalAlpa || 0}</span>
+          </div>
+          <div className="col-span-2 sm:col-span-1 bg-indigo-50 border border-indigo-100 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-indigo-800 uppercase block">% Kehadiran</span>
+            <span className="text-lg font-black text-indigo-700">{summary?.persentaseKehadiran || 0}%</span>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-3 gap-2 mb-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
           <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-3 text-center">
             <span className="text-[10px] font-bold text-emerald-800 uppercase block">Guru Hadir</span>
             <span className="text-lg font-black text-emerald-700">{teacherSummary?.totalHadir || 0}</span>
@@ -371,43 +730,217 @@ export default function RekapPage() {
             <span className="text-[10px] font-bold text-amber-800 uppercase block">Sakit</span>
             <span className="text-lg font-black text-amber-700">{teacherSummary?.totalSakit || 0}</span>
           </div>
+          <div className="bg-indigo-50 border border-indigo-100 rounded-2xl p-3 text-center">
+            <span className="text-[10px] font-bold text-indigo-800 uppercase block">% Kehadiran</span>
+            <span className="text-lg font-black text-indigo-700">{teacherSummary?.persentaseKehadiran || 0}%</span>
+          </div>
         </div>
       )}
 
-      {/* TABLE CONTENT */}
+      {/* TAMPILAN DATA */}
       {currentTab === 'siswa' ? (
         <div className="mb-6">
-          <div className="flex justify-between items-center mb-3 px-1">
-            <h3 className="font-extrabold text-xs text-slate-700 uppercase tracking-wider">
-              Hasil Presensi Siswa ({records.length} Catatan)
-            </h3>
-            <span className="text-xs font-semibold text-slate-400">
-              {formatTanggalIndo(tanggal)}
-            </span>
-          </div>
-          <AttendanceTable records={records} />
-        </div>
-      ) : (
-        <div className="mb-6">
-          <div className="flex justify-between items-center mb-3 px-1">
-            <h3 className="font-extrabold text-xs text-slate-700 uppercase tracking-wider">
-              Hasil Presensi Guru ({teacherRecords.length} Guru)
-            </h3>
-            <span className="text-xs font-semibold text-slate-400">
-              {formatTanggalIndo(tanggal)}
-            </span>
+          {/* Header & Sub-tab Switcher (Ringkasan Siswa vs Log Detail) jika mode bulanan */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 px-1">
+            <div>
+              <h3 className="font-black text-xs text-slate-800 uppercase tracking-wider">
+                {isMonthly ? 'Rekapitulasi Bulanan Siswa' : 'Daftar Presensi Harian Siswa'}
+              </h3>
+              <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
+                {periodeText} • {selectedKelas === 'ALL' ? 'Semua Kelas' : `Kelas ${selectedKelas}`}
+              </p>
+            </div>
+
+            {isMonthly && (
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('rekap')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer ${
+                    viewMode === 'rekap'
+                      ? 'bg-white text-slate-800 shadow-sm'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span>Rekap Per Siswa</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('detail')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer ${
+                    viewMode === 'detail'
+                      ? 'bg-white text-slate-800 shadow-sm'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <ListOrdered className="w-3.5 h-3.5" />
+                  <span>Log Harian ({records.length})</span>
+                </button>
+              </div>
+            )}
           </div>
 
-          {teacherRecords.length === 0 ? (
+          {/* Konten Siswa */}
+          {isMonthly && viewMode === 'rekap' ? (
+            studentAggregations.length === 0 ? (
+              <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-sm">
+                <p className="text-xs font-bold text-slate-500">Tidak ada data siswa ditemukan.</p>
+              </div>
+            ) : (
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="divide-y divide-slate-100">
+                  {studentAggregations.map((item, idx) => (
+                    <div
+                      key={item.siswaId || idx}
+                      className="p-4 hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center font-black text-xs flex-shrink-0">
+                          {idx + 1}
+                        </div>
+                        <div>
+                          <h4 className="font-extrabold text-xs text-slate-900 leading-tight">
+                            {item.nama}
+                          </h4>
+                          <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
+                            NISN: {item.nisn} • Kelas {item.kelas}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Mini Badges Hadir, Izin, Sakit, Alpa */}
+                      <div className="flex items-center gap-1.5 flex-wrap sm:justify-end">
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                          H: {item.hadir}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200/60">
+                          I: {item.izin}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200/60">
+                          S: {item.sakit}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-rose-50 text-rose-700 border border-rose-200/60">
+                          A: {item.alpa}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-slate-900 text-white shadow-sm">
+                          {item.persentase}%
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          ) : (
+            <AttendanceTable records={records} />
+          )}
+        </div>
+      ) : (
+        /* TAB GURU */
+        <div className="mb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 px-1">
+            <div>
+              <h3 className="font-black text-xs text-slate-800 uppercase tracking-wider">
+                {isMonthly ? 'Rekapitulasi Bulanan Guru & Staf' : 'Daftar Presensi Harian Guru'}
+              </h3>
+              <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
+                {periodeText}
+              </p>
+            </div>
+
+            {isMonthly && (
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('rekap')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer ${
+                    viewMode === 'rekap'
+                      ? 'bg-white text-slate-800 shadow-sm'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span>Rekap Per Guru</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('detail')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer ${
+                    viewMode === 'detail'
+                      ? 'bg-white text-slate-800 shadow-sm'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <ListOrdered className="w-3.5 h-3.5" />
+                  <span>Log Harian ({teacherRecords.length})</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Konten Guru */}
+          {isMonthly && viewMode === 'rekap' ? (
+            teacherAggregations.length === 0 ? (
+              <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-sm">
+                <p className="text-xs font-bold text-slate-500">Tidak ada data guru ditemukan.</p>
+              </div>
+            ) : (
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="divide-y divide-slate-100">
+                  {teacherAggregations.map((item, idx) => (
+                    <div
+                      key={item.userId || idx}
+                      className="p-4 hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-black text-xs flex-shrink-0">
+                          {idx + 1}
+                        </div>
+                        <div>
+                          <h4 className="font-extrabold text-xs text-slate-900 leading-tight">
+                            {item.nama}
+                          </h4>
+                          <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
+                            {item.role === 'kepala_sekolah'
+                              ? 'Kepala Sekolah'
+                              : item.role === 'wali_kelas'
+                              ? 'Wali Kelas'
+                              : 'Guru Mapel'}{' '}
+                            • {item.username ? `NIP/ID: ${item.username}` : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap sm:justify-end">
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                          Hadir: {item.hadir}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200/60">
+                          Izin: {item.izin}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200/60">
+                          Sakit: {item.sakit}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-slate-900 text-white shadow-sm">
+                          {item.persentase}%
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          ) : teacherRecords.length === 0 ? (
             <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-sm">
               <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mx-auto mb-3">
                 <UserCheck className="w-6 h-6" />
               </div>
               <p className="text-xs font-bold text-slate-700 mb-1">
-                Belum ada presensi guru pada tanggal ini
+                Belum ada presensi guru pada periode ini
               </p>
               <p className="text-[11px] text-slate-400">
-                Data akan otomatis tercatat saat guru memindai QR Code di layar Kepala Sekolah.
+                Data tercatat saat guru memindai QR Code di layar Kepala Sekolah.
               </p>
             </div>
           ) : (
@@ -419,7 +952,7 @@ export default function RekapPage() {
                     className="p-4 flex items-center justify-between hover:bg-slate-50/80 transition"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                      <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs flex-shrink-0">
                         {index + 1}
                       </div>
                       <div>
@@ -434,8 +967,11 @@ export default function RekapPage() {
                               ? 'Wali Kelas'
                               : 'Guru Mapel'}
                           </span>
-                          {item.username ? ` • NIP/ID: ${item.username}` : ''} • Pukul{' '}
-                          <span className="font-bold text-slate-800">{item.waktu?.slice(0, 5)} WIB</span>
+                          {item.username ? ` • NIP/ID: ${item.username}` : ''} •{' '}
+                          {item.tanggal ? `${item.tanggal} • ` : ''}
+                          <span className="font-bold text-slate-800">
+                            {item.waktu?.slice(0, 5)} WIB
+                          </span>
                         </p>
                         {item.keterangan && (
                           <p className="text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md inline-block mt-1 italic">
@@ -464,5 +1000,32 @@ export default function RekapPage() {
         </div>
       )}
     </div>
+  );
+}
+
+// Icon helper jika CalendarRange tidak langsung ditemukan
+function CalendarRangeIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <rect width="18" height="18" x="3" y="4" rx="2" />
+      <path d="M16 2v4" />
+      <path d="M8 2v4" />
+      <path d="M3 10h18" />
+      <path d="M17 14h-6" />
+      <path d="M13 18H7" />
+      <path d="M7 14h.01" />
+      <path d="M17 18h.01" />
+    </svg>
   );
 }

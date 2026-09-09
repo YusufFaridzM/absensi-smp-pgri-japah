@@ -275,12 +275,11 @@ export const dbRepository = {
 
   async getAllTeacherAttendance(filter?: {
     tanggal?: string;
+    bulan?: string;
     status?: string;
     search?: string;
   }): Promise<TeacherAttendanceRecord[]> {
     const supabase = createClient();
-    const dateStr = filter?.tanggal || getTodayDateString();
-
     let records: TeacherAttendanceRecord[] = [];
 
     // 1. Coba ambil dari Supabase
@@ -296,8 +295,16 @@ export const dbRepository = {
           notes,
           profiles(id, full_name, username, role)
         `)
-        .eq('date', dateStr)
+        .order('date', { ascending: false })
         .order('time', { ascending: false });
+
+      if (filter?.tanggal) {
+        query = query.eq('date', filter.tanggal);
+      } else if (filter?.bulan) {
+        query = query.gte('date', `${filter.bulan}-01`).lte('date', `${filter.bulan}-31`);
+      } else {
+        query = query.eq('date', getTodayDateString());
+      }
 
       if (filter?.status && filter.status !== 'ALL') {
         query = query.eq('status', filter.status);
@@ -319,11 +326,21 @@ export const dbRepository = {
         }));
       } else if (error) {
         // Fallback jika foreign key join gagal: ambil data teacher_attendance lalu join profiles terpisah
-        const { data: rawAtt, error: rawErr } = await supabase
+        let rawQuery = supabase
           .from('teacher_attendance')
           .select('*')
-          .eq('date', dateStr)
+          .order('date', { ascending: false })
           .order('time', { ascending: false });
+
+        if (filter?.tanggal) {
+          rawQuery = rawQuery.eq('date', filter.tanggal);
+        } else if (filter?.bulan) {
+          rawQuery = rawQuery.gte('date', `${filter.bulan}-01`).lte('date', `${filter.bulan}-31`);
+        } else {
+          rawQuery = rawQuery.eq('date', getTodayDateString());
+        }
+
+        const { data: rawAtt, error: rawErr } = await rawQuery;
 
         if (!rawErr && rawAtt && rawAtt.length > 0) {
           const { data: allProfiles } = await supabase.from('profiles').select('id, full_name, username, role');
@@ -352,13 +369,32 @@ export const dbRepository = {
 
     // 2. Gabungkan dengan data lokal jika belum ada di Supabase
     if (typeof window !== 'undefined') {
-      const listKey = `all_teacher_records_${dateStr}`;
-      const localList: TeacherAttendanceRecord[] = JSON.parse(localStorage.getItem(listKey) || '[]');
-      localList.forEach((localItem) => {
-        if (!records.some((r) => r.userId === localItem.userId)) {
-          records.push(localItem);
+      try {
+        const targetDate = filter?.tanggal;
+        const targetMonth = filter?.bulan;
+
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (!key || !key.startsWith('all_teacher_records_')) continue;
+          const dateFromKey = key.replace('all_teacher_records_', '');
+
+          let isMatch = false;
+          if (targetDate && dateFromKey === targetDate) isMatch = true;
+          else if (targetMonth && dateFromKey.startsWith(targetMonth)) isMatch = true;
+          else if (!targetDate && !targetMonth && dateFromKey === getTodayDateString()) isMatch = true;
+
+          if (isMatch) {
+            const localList: TeacherAttendanceRecord[] = JSON.parse(localStorage.getItem(key) || '[]');
+            localList.forEach((localItem) => {
+              if (!records.some((r) => r.userId === localItem.userId && r.tanggal === localItem.tanggal)) {
+                records.push(localItem);
+              }
+            });
+          }
         }
-      });
+      } catch (err) {
+        // ignore
+      }
     }
 
     // 3. Filter berdasarkan Status & Pencarian
@@ -379,9 +415,17 @@ export const dbRepository = {
     return records;
   },
 
-  async getTeacherSummary(tanggal?: string): Promise<TeacherAttendanceSummary> {
-    const targetDate = tanggal || getTodayDateString();
-    const records = await this.getAllTeacherAttendance({ tanggal: targetDate });
+  async getTeacherSummary(arg?: string | { tanggal?: string; bulan?: string }): Promise<TeacherAttendanceSummary> {
+    let queryFilter: { tanggal?: string; bulan?: string } = {};
+    if (typeof arg === 'string') {
+      queryFilter = { tanggal: arg };
+    } else if (arg) {
+      queryFilter = arg;
+    } else {
+      queryFilter = { tanggal: getTodayDateString() };
+    }
+
+    const records = await this.getAllTeacherAttendance(queryFilter);
 
     let totalHadir = 0;
     let totalIzin = 0;
@@ -393,8 +437,9 @@ export const dbRepository = {
       else if (r.status === 'SAKIT') totalSakit++;
     });
 
-    const totalGuru = records.length;
-    const persentaseKehadiran = totalGuru > 0 ? Math.round((totalHadir / totalGuru) * 100) : 0;
+    const totalPresensi = totalHadir + totalIzin + totalSakit;
+    const totalGuru = records.length > 0 ? records.length : 0;
+    const persentaseKehadiran = totalPresensi > 0 ? Math.round((totalHadir / totalPresensi) * 100) : 0;
 
     return {
       totalGuru,
@@ -407,6 +452,7 @@ export const dbRepository = {
 
   async getAttendanceRecords(filter?: {
     tanggal?: string;
+    bulan?: string;
     kelas?: string;
     status?: string;
     search?: string;
@@ -417,10 +463,12 @@ export const dbRepository = {
       *,
       students!inner(nis, name, grade),
       profiles(full_name)
-    `).order('time', { ascending: false });
+    `).order('date', { ascending: false }).order('time', { ascending: false });
 
     if (filter?.tanggal) {
       query = query.eq('date', filter.tanggal);
+    } else if (filter?.bulan) {
+      query = query.gte('date', `${filter.bulan}-01`).lte('date', `${filter.bulan}-31`);
     }
     
     if (filter?.kelas && filter.kelas !== 'ALL') {
@@ -453,11 +501,21 @@ export const dbRepository = {
     }));
   },
 
-  async getSummary(tanggal?: string, kelas?: string): Promise<AttendanceSummary> {
-    const targetDate = tanggal || getTodayDateString();
+  async getSummary(
+    arg?: string | { tanggal?: string; bulan?: string; kelas?: string },
+    kelasParam?: string
+  ): Promise<AttendanceSummary> {
+    let filter: { tanggal?: string; bulan?: string; kelas?: string } = {};
+    if (typeof arg === 'string') {
+      filter = { tanggal: arg, kelas: kelasParam };
+    } else if (arg) {
+      filter = arg;
+    } else {
+      filter = { tanggal: getTodayDateString(), kelas: kelasParam };
+    }
     
-    const allStudents = await this.getAllSiswa(kelas);
-    const records = await this.getAttendanceRecords({ tanggal: targetDate, kelas });
+    const allStudents = await this.getAllSiswa(filter.kelas);
+    const records = await this.getAttendanceRecords(filter);
 
     const totalSiswa = allStudents.length;
     let totalHadir = 0;
@@ -475,14 +533,15 @@ export const dbRepository = {
     const recordedCount = totalHadir + totalIzin + totalSakit + totalAlpa;
     const totalBelumAbsen = Math.max(0, totalSiswa - recordedCount);
 
-    const persentaseKehadiran = totalSiswa > 0 ? Math.round((totalHadir / totalSiswa) * 100) : 0;
+    const divisor = filter.bulan ? recordedCount : totalSiswa;
+    const persentaseKehadiran = divisor > 0 ? Math.round((totalHadir / divisor) * 100) : 0;
 
     return {
       totalSiswa,
       totalHadir,
       totalIzin,
       totalSakit,
-      totalAlpa, // Benar-benar mereset ke 0 di awal hari kecuali jika dicatat ALPA
+      totalAlpa,
       totalBelumAbsen,
       persentaseKehadiran,
     };

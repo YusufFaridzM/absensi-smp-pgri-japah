@@ -23,6 +23,49 @@ export function getTodayDateString(): string {
   }
 }
 
+export function getCurrentMonthString(): string {
+  try {
+    const formatted = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+    }).format(new Date());
+    // en-CA format is YYYY-MM
+    return formatted.slice(0, 7);
+  } catch {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    return `${year}-${month}`;
+  }
+}
+
+export function formatBulanIndo(yearMonthStr: string): string {
+  if (!yearMonthStr) return '-';
+  const parts = yearMonthStr.split('-');
+  if (parts.length < 2) return yearMonthStr;
+  const year = parts[0];
+  const month = parseInt(parts[1], 10);
+
+  const namaBulan = [
+    '',
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+
+  return `${namaBulan[month] || ''} ${year}`;
+}
+
 export function getCurrentTimeString(): string {
   try {
     return new Intl.DateTimeFormat('en-GB', {
