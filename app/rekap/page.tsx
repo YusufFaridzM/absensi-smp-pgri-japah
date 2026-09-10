@@ -419,7 +419,8 @@ export default function RekapPage() {
       const headers = [
         'No',
         'Tanggal',
-        'Waktu',
+        'Jam Masuk',
+        'Jam Pulang',
         'NISN',
         'Nama Siswa',
         'Kelas',
@@ -431,6 +432,7 @@ export default function RekapPage() {
         i + 1,
         r.tanggal,
         r.waktu,
+        r.waktuPulang || '-',
         r.nisn,
         r.nama,
         r.kelas,

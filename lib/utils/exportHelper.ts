@@ -226,7 +226,8 @@ export function exportRekapSiswaToExcel({
       [
         'No',
         'Tanggal',
-        'Waktu',
+        'Jam Masuk',
+        'Jam Pulang',
         'NISN',
         'Nama Siswa',
         'Kelas',
@@ -241,6 +242,7 @@ export function exportRekapSiswaToExcel({
         idx + 1,
         r.tanggal,
         r.waktu,
+        r.waktuPulang || '-',
         r.nisn,
         r.nama,
         r.kelas,
@@ -254,7 +256,8 @@ export function exportRekapSiswaToExcel({
     wsDetail['!cols'] = [
       { wch: 6 },  // No
       { wch: 14 }, // Tanggal
-      { wch: 10 }, // Waktu
+      { wch: 12 }, // Jam Masuk
+      { wch: 12 }, // Jam Pulang
       { wch: 16 }, // NISN
       { wch: 32 }, // Nama
       { wch: 10 }, // Kelas
@@ -273,7 +276,8 @@ export function exportRekapSiswaToExcel({
       [
         'No',
         'Tanggal',
-        'Waktu',
+        'Jam Masuk',
+        'Jam Pulang',
         'NISN',
         'Nama Siswa',
         'Kelas',
@@ -288,6 +292,7 @@ export function exportRekapSiswaToExcel({
         idx + 1,
         r.tanggal,
         r.waktu,
+        r.waktuPulang || '-',
         r.nisn,
         r.nama,
         r.kelas,
@@ -299,17 +304,18 @@ export function exportRekapSiswaToExcel({
 
     const wsDaily = XLSX.utils.aoa_to_sheet(dailySheetData);
     wsDaily['!cols'] = [
-      { wch: 6 },
-      { wch: 14 },
-      { wch: 10 },
-      { wch: 16 },
-      { wch: 32 },
-      { wch: 10 },
-      { wch: 12 },
-      { wch: 25 },
-      { wch: 22 },
+      { wch: 6 },  // No
+      { wch: 14 }, // Tanggal
+      { wch: 12 }, // Jam Masuk
+      { wch: 12 }, // Jam Pulang
+      { wch: 16 }, // NISN
+      { wch: 32 }, // Nama
+      { wch: 10 }, // Kelas
+      { wch: 12 }, // Status
+      { wch: 25 }, // Keterangan
+      { wch: 22 }, // Dicatat Oleh
     ];
-    XLSX.utils.book_append_sheet(wb, wsDaily, 'Presensi Siswa');
+    XLSX.utils.book_append_sheet(wb, wsDaily, 'Presensi Harian');
   }
 
   const safePeriode = periodeLabel.replace(/[/\\?%*:|"<>]/g, '_').trim();

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { AttendanceRecord } from '@/types';
-import { CheckCircle, Clock, AlertCircle, HelpCircle } from 'lucide-react';
+import { CheckCircle, Clock, AlertCircle, HelpCircle, LogOut, LogIn } from 'lucide-react';
 
 interface AttendanceTableProps {
   records: AttendanceRecord[];
@@ -45,8 +45,29 @@ export default function AttendanceTable({ records }: AttendanceTableProps) {
             <p className="text-xs text-slate-500 font-medium">
               NISN: {item.nisn} • Kelas {item.kelas}
             </p>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Dicatat: {item.waktu} • oleh {item.recordedBy}
+
+            {/* Detail Waktu: Jam Masuk & Jam Pulang */}
+            <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
+                <LogIn className="w-3 h-3 text-emerald-600" />
+                <span>Masuk: {item.waktu}</span>
+              </span>
+
+              {item.waktuPulang ? (
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200/60 px-2 py-0.5 rounded-md">
+                  <LogOut className="w-3 h-3 text-amber-600" />
+                  <span>Pulang: {item.waktuPulang}</span>
+                </span>
+              ) : item.status === 'HADIR' ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 bg-slate-50 px-2 py-0.5 rounded-md">
+                  <Clock className="w-2.5 h-2.5" />
+                  <span>Belum Absen Pulang</span>
+                </span>
+              ) : null}
+            </div>
+
+            <p className="text-[10px] text-slate-400 mt-1">
+              Dicatat oleh: {item.recordedBy}
             </p>
           </div>
 

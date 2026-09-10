@@ -32,7 +32,8 @@ export interface AttendanceRecord {
   nama: string;
   kelas: string;
   tanggal: string; // YYYY-MM-DD
-  waktu: string;   // HH:mm:ss
+  waktu: string;   // HH:mm:ss (Jam Masuk)
+  waktuPulang?: string; // HH:mm:ss (Jam Pulang)
   status: AttendanceStatus;
   keterangan?: string;
   recordedBy: string;
@@ -56,7 +57,8 @@ export interface TeacherAttendanceRecord {
   role: string;
   mapel?: string;
   tanggal: string; // YYYY-MM-DD
-  waktu: string;   // HH:mm:ss
+  waktu: string;   // HH:mm:ss (Jam Masuk)
+  waktuPulang?: string; // HH:mm:ss (Jam Pulang)
   status: AttendanceStatus;
   keterangan?: string;
 }

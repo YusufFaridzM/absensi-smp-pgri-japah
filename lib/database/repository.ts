@@ -165,18 +165,148 @@ export const dbRepository = {
 
     if (error) throw new Error(error.message);
 
-    return {
+      return {
       id: data.id,
       siswaId: data.student_id,
-      nisn: data.students.nis,
-      nama: data.students.name,
-      kelas: data.students.grade,
+      nisn: data.students?.nis,
+      nama: data.students?.name,
+      kelas: data.students?.grade,
       tanggal: data.date,
       waktu: data.time,
       status: data.status as AttendanceRecord['status'],
       keterangan: data.notes,
       recordedBy: data.profiles?.full_name || recordedBy,
     };
+  },
+
+  async recordStudentCheckout(
+    siswaId: string,
+    recordedBy: string,
+    targetDate?: string
+  ): Promise<{ success: boolean; waktuPulang: string; record: AttendanceRecord; message: string }> {
+    const supabase = createClient();
+    const dateStr = targetDate || getTodayDateString();
+    const timeStr = getCurrentTimeString();
+
+    // 1. Cek apakah sudah ada catatan presensi hari ini
+    const { data: existing } = await supabase
+      .from('attendance')
+      .select('*, students(nis, name, grade), profiles(full_name)')
+      .eq('student_id', siswaId)
+      .eq('date', dateStr)
+      .maybeSingle();
+
+    const { data: { session } } = await supabase.auth.getSession();
+
+    if (existing) {
+      const rawNotes = existing.notes || '';
+      const cleanNotes = rawNotes.replace(/\[PULANG:\s*[\d:]+\]/g, '').trim();
+      const newNotes = cleanNotes ? `${cleanNotes} [PULANG: ${timeStr}]` : `[PULANG: ${timeStr}]`;
+
+      let updatePayload: any = {
+        notes: newNotes,
+        status: existing.status === 'ALPA' ? 'HADIR' : existing.status,
+      };
+
+      try {
+        const { data: updated, error: updateErr } = await supabase
+          .from('attendance')
+          .update({
+            ...updatePayload,
+            out_time: timeStr,
+          })
+          .eq('id', existing.id)
+          .select('*, students(nis, name, grade), profiles(full_name)')
+          .single();
+
+        if (!updateErr && updated) {
+          return {
+            success: true,
+            waktuPulang: timeStr,
+            record: {
+              id: updated.id,
+              siswaId: updated.student_id,
+              nisn: updated.students?.nis,
+              nama: updated.students?.name,
+              kelas: updated.students?.grade,
+              tanggal: updated.date,
+              waktu: updated.time,
+              waktuPulang: timeStr,
+              status: updated.status as AttendanceRecord['status'],
+              keterangan: cleanNotes || undefined,
+              recordedBy: updated.profiles?.full_name || recordedBy,
+            },
+            message: `Berhasil absen pulang pukul ${timeStr} WIB`,
+          };
+        }
+      } catch (e) {
+        // Fallback jika out_time belum ada di schema
+      }
+
+      const { data: fallbackUpdated, error: fbErr } = await supabase
+        .from('attendance')
+        .update(updatePayload)
+        .eq('id', existing.id)
+        .select('*, students(nis, name, grade), profiles(full_name)')
+        .single();
+
+      if (fbErr) throw new Error(fbErr.message);
+
+      return {
+        success: true,
+        waktuPulang: timeStr,
+        record: {
+          id: fallbackUpdated.id,
+          siswaId: fallbackUpdated.student_id,
+          nisn: fallbackUpdated.students?.nis,
+          nama: fallbackUpdated.students?.name,
+          kelas: fallbackUpdated.students?.grade,
+          tanggal: fallbackUpdated.date,
+          waktu: fallbackUpdated.time,
+          waktuPulang: timeStr,
+          status: fallbackUpdated.status as AttendanceRecord['status'],
+          keterangan: cleanNotes || undefined,
+          recordedBy: fallbackUpdated.profiles?.full_name || recordedBy,
+        },
+        message: `Berhasil absen pulang pukul ${timeStr} WIB`,
+      };
+    } else {
+      // Jika siswa belum absen masuk, otomatis buat record masuk sekaligus catat pulang
+      const newNotes = `[PULANG: ${timeStr}] (Langsung Absen Pulang)`;
+      const { data: inserted, error: insertErr } = await supabase
+        .from('attendance')
+        .insert({
+          student_id: siswaId,
+          date: dateStr,
+          time: timeStr,
+          status: 'HADIR',
+          notes: newNotes,
+          user_id: session?.user?.id || null,
+        })
+        .select('*, students(nis, name, grade), profiles(full_name)')
+        .single();
+
+      if (insertErr) throw new Error(insertErr.message);
+
+      return {
+        success: true,
+        waktuPulang: timeStr,
+        record: {
+          id: inserted.id,
+          siswaId: inserted.student_id,
+          nisn: inserted.students?.nis,
+          nama: inserted.students?.name,
+          kelas: inserted.students?.grade,
+          tanggal: inserted.date,
+          waktu: inserted.time,
+          waktuPulang: timeStr,
+          status: 'HADIR',
+          keterangan: 'Langsung Absen Pulang',
+          recordedBy: inserted.profiles?.full_name || recordedBy,
+        },
+        message: `Presensi dicatat & langsung absen pulang pukul ${timeStr} WIB`,
+      };
+    }
   },
 
   // TEACHER ATTENDANCE METHODS
@@ -545,18 +675,31 @@ export const dbRepository = {
     const { data, error } = await query;
     if (error) return [];
 
-    return data.map((row: any) => ({
-      id: row.id,
-      siswaId: row.student_id,
-      nisn: row.students.nis,
-      nama: row.students.name,
-      kelas: row.students.grade,
-      tanggal: row.date,
-      waktu: row.time,
-      status: row.status as AttendanceRecord['status'],
-      keterangan: row.notes,
-      recordedBy: row.profiles?.full_name || 'System',
-    }));
+    return data.map((row: any) => {
+      let waktuPulang: string | undefined = row.out_time;
+      let notesClean = row.notes;
+      if (row.notes) {
+        const match = String(row.notes).match(/\[PULANG:\s*([\d:]+)\]/);
+        if (match) {
+          if (!waktuPulang) waktuPulang = match[1];
+          notesClean = String(row.notes).replace(/\[PULANG:\s*[\d:]+\]/g, '').trim();
+        }
+      }
+
+      return {
+        id: row.id,
+        siswaId: row.student_id,
+        nisn: row.students?.nis,
+        nama: row.students?.name,
+        kelas: row.students?.grade,
+        tanggal: row.date,
+        waktu: row.time,
+        waktuPulang: waktuPulang,
+        status: row.status as AttendanceRecord['status'],
+        keterangan: notesClean || undefined,
+        recordedBy: row.profiles?.full_name || 'System',
+      };
+    });
   },
 
   async getSummary(
