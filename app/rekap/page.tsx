@@ -27,6 +27,7 @@ import {
   StudentAggregation,
   TeacherAggregation,
 } from '@/lib/utils/exportHelper';
+import PrintRekapOfficialModal from '@/components/attendance/PrintRekapOfficialModal';
 import {
   Calendar,
   Filter,
@@ -46,6 +47,8 @@ import {
   UserX,
   FileEdit,
   X,
+  Printer,
+  Table,
 } from 'lucide-react';
 
 export default function RekapPage() {
@@ -58,8 +61,9 @@ export default function RekapPage() {
   const [bulan, setBulan] = useState<string>(getCurrentMonthString());
   const [tanggal, setTanggal] = useState<string>(getTodayDateString());
 
-  // View Mode: 'rekap' (Tabel Ringkasan Agregasi) atau 'detail' (Log Transaksi Harian)
-  const [viewMode, setViewMode] = useState<'rekap' | 'detail'>('rekap');
+  // View Mode: 'rekap' (Ringkasan Siswa), 'matrix' (Matrix 1-31 Hari), atau 'detail' (Log Transaksi Harian)
+  const [viewMode, setViewMode] = useState<'rekap' | 'matrix' | 'detail'>('rekap');
+  const [isPrintOfficialModalOpen, setIsPrintOfficialModalOpen] = useState<boolean>(false);
 
   // State Modal Catat Izin / Sakit Guru (Fitur Cepat Admin)
   const [teacherToExcuse, setTeacherToExcuse] = useState<User | null>(null);
@@ -326,6 +330,8 @@ export default function RekapPage() {
     exportRekapSiswaToExcel({
       records,
       aggregations: studentAggregations,
+      listSiswa: allSiswaList,
+      bulanString: bulan,
       periodeLabel,
       kelasLabel,
       isMonthly,
@@ -583,7 +589,19 @@ export default function RekapPage() {
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {currentTab === 'siswa' && isMonthly && (
+              <button
+                type="button"
+                onClick={() => setIsPrintOfficialModalOpen(true)}
+                className="text-xs font-extrabold text-white flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 px-3.5 py-2 rounded-xl transition shadow-sm cursor-pointer"
+                title="Cetak Laporan Resmi Berkop Surat SMP PGRI 1 Japah"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Cetak PDF Berkop</span>
+              </button>
+            )}
+
             <button
               onClick={currentTab === 'siswa' ? handleExportExcelSiswa : handleExportExcelGuru}
               className="text-xs font-extrabold text-white flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 rounded-xl transition shadow-sm cursor-pointer"
@@ -879,7 +897,7 @@ export default function RekapPage() {
             </div>
 
             {isMonthly && (
-              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-auto flex-wrap">
                 <button
                   type="button"
                   onClick={() => setViewMode('rekap')}
@@ -890,7 +908,19 @@ export default function RekapPage() {
                   }`}
                 >
                   <BarChart3 className="w-3.5 h-3.5" />
-                  <span>Rekap Per Siswa</span>
+                  <span>Rekap Siswa</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('matrix')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer ${
+                    viewMode === 'matrix'
+                      ? 'bg-white text-blue-700 shadow-sm'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Matrix 1-31 Hari</span>
                 </button>
                 <button
                   type="button"
@@ -909,55 +939,251 @@ export default function RekapPage() {
           </div>
 
           {/* Konten Siswa */}
-          {isMonthly && viewMode === 'rekap' ? (
-            studentAggregations.length === 0 ? (
-              <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-sm">
-                <p className="text-xs font-bold text-slate-500">Tidak ada data siswa ditemukan.</p>
-              </div>
-            ) : (
-              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="divide-y divide-slate-100">
-                  {studentAggregations.map((item, idx) => (
-                    <div
-                      key={item.siswaId || idx}
-                      className="p-4 hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center font-black text-xs flex-shrink-0">
-                          {idx + 1}
+          {isMonthly ? (
+            viewMode === 'rekap' ? (
+              studentAggregations.length === 0 ? (
+                <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-sm">
+                  <p className="text-xs font-bold text-slate-500">Tidak ada data siswa ditemukan.</p>
+                </div>
+              ) : (
+                <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="divide-y divide-slate-100">
+                    {studentAggregations.map((item, idx) => (
+                      <div
+                        key={item.siswaId || idx}
+                        className="p-4 hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center font-black text-xs flex-shrink-0">
+                            {idx + 1}
+                          </div>
+                          <div>
+                            <h4 className="font-extrabold text-xs text-slate-900 leading-tight">
+                              {item.nama}
+                            </h4>
+                            <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
+                              NISN: {item.nisn} • Kelas {item.kelas}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <h4 className="font-extrabold text-xs text-slate-900 leading-tight">
-                            {item.nama}
-                          </h4>
-                          <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
-                            NISN: {item.nisn} • Kelas {item.kelas}
-                          </p>
-                        </div>
-                      </div>
 
-                      {/* Mini Badges Hadir, Izin, Sakit, Alpa */}
-                      <div className="flex items-center gap-1.5 flex-wrap sm:justify-end">
-                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                          H: {item.hadir}
-                        </span>
-                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200/60">
-                          I: {item.izin}
-                        </span>
-                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200/60">
-                          S: {item.sakit}
-                        </span>
-                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-rose-50 text-rose-700 border border-rose-200/60">
-                          A: {item.alpa}
-                        </span>
-                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-slate-900 text-white shadow-sm">
-                          {item.persentase}%
-                        </span>
+                        {/* Mini Badges Hadir, Izin, Sakit, Alpa */}
+                        <div className="flex items-center gap-1.5 flex-wrap sm:justify-end">
+                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                            H: {item.hadir}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200/60">
+                            I: {item.izin}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200/60">
+                            S: {item.sakit}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-rose-50 text-rose-700 border border-rose-200/60">
+                            A: {item.alpa}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-slate-900 text-white shadow-sm">
+                            {item.persentase}%
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                </div>
+              )
+            ) : viewMode === 'matrix' ? (
+              /* TABEL MATRIX 1 - 31 SISWA */
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
+                  <div>
+                    <h4 className="font-extrabold text-sm text-slate-900">
+                      Buku Presensi Siswa Format Matrix (1 - 31)
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      Menampilkan status presensi harian seluruh siswa dalam satu lembar kalender
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsPrintOfficialModalOpen(true)}
+                    className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition w-fit cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Cetak PDF Berkop</span>
+                  </button>
+                </div>
+
+                {/* Container Table Scrollable */}
+                <div className="overflow-x-auto border border-slate-200 rounded-2xl shadow-inner max-h-[550px] overflow-y-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-slate-600 font-extrabold text-[11px]">
+                      <tr>
+                        <th className="p-2.5 border-r border-slate-200 text-center w-10">No</th>
+                        <th className="p-2.5 border-r border-slate-200 min-w-[80px]">NISN</th>
+                        <th className="p-2.5 border-r border-slate-200 min-w-[150px]">Nama Siswa</th>
+                        <th className="p-2.5 border-r border-slate-200 text-center w-14">Kelas</th>
+                        {/* Kolom Tanggal 1..daysInMonth */}
+                        {Array.from(
+                          {
+                            length: new Date(
+                              parseInt(bulan.split('-')[0], 10),
+                              parseInt(bulan.split('-')[1], 10),
+                              0
+                            ).getDate(),
+                          },
+                          (_, i) => i + 1
+                        ).map((d) => {
+                          const y = parseInt(bulan.split('-')[0], 10);
+                          const m = parseInt(bulan.split('-')[1], 10);
+                          const isSunday = new Date(y, m - 1, d).getDay() === 0;
+                          return (
+                            <th
+                              key={d}
+                              className={`p-1 border-r border-slate-200 text-center w-7 ${
+                                isSunday ? 'bg-red-50 text-red-600 font-black' : ''
+                              }`}
+                              title={`Tanggal ${d}`}
+                            >
+                              {d}
+                            </th>
+                          );
+                        })}
+                        <th className="p-2 border-r border-slate-200 text-center text-emerald-700 w-8">H</th>
+                        <th className="p-2 border-r border-slate-200 text-center text-blue-700 w-8">I</th>
+                        <th className="p-2 border-r border-slate-200 text-center text-amber-700 w-8">S</th>
+                        <th className="p-2 border-r border-slate-200 text-center text-rose-700 w-8">A</th>
+                        <th className="p-2 text-center w-12">%</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-medium">
+                      {studentAggregations.map((item, idx) => {
+                        const y = parseInt(bulan.split('-')[0], 10);
+                        const m = parseInt(bulan.split('-')[1], 10);
+                        const daysCount = new Date(y, m, 0).getDate();
+                        const days = Array.from({ length: daysCount }, (_, i) => i + 1);
+
+                        return (
+                          <tr key={item.siswaId || idx} className="hover:bg-slate-50/70 transition">
+                            <td className="p-2 border-r border-slate-100 text-center text-slate-400 font-mono text-[11px]">
+                              {idx + 1}
+                            </td>
+                            <td className="p-2 border-r border-slate-100 font-mono font-bold text-slate-700 text-[11px]">
+                              {item.nisn}
+                            </td>
+                            <td className="p-2 border-r border-slate-100 font-bold text-slate-900 truncate max-w-[150px]">
+                              {item.nama}
+                            </td>
+                            <td className="p-2 border-r border-slate-100 text-center font-bold text-slate-600">
+                              {item.kelas}
+                            </td>
+
+                            {/* Status Tiap Tanggal */}
+                            {days.map((d) => {
+                              const dayFormatted = d < 10 ? `0${d}` : `${d}`;
+                              const dateKey = `${bulan}-${dayFormatted}`;
+                              const record = records.find(
+                                (r) => r.siswaId === item.siswaId && r.tanggal === dateKey
+                              );
+                              const isSunday = new Date(y, m - 1, d).getDay() === 0;
+
+                              if (record) {
+                                if (record.status === 'HADIR') {
+                                  return (
+                                    <td key={d} className="p-1 border-r border-slate-100 text-center">
+                                      <span className="w-5 h-5 rounded-md bg-emerald-100 text-emerald-800 font-black text-[10px] inline-flex items-center justify-center">
+                                        H
+                                      </span>
+                                    </td>
+                                  );
+                                }
+                                if (record.status === 'IZIN') {
+                                  return (
+                                    <td key={d} className="p-1 border-r border-slate-100 text-center">
+                                      <span className="w-5 h-5 rounded-md bg-blue-100 text-blue-800 font-black text-[10px] inline-flex items-center justify-center">
+                                        I
+                                      </span>
+                                    </td>
+                                  );
+                                }
+                                if (record.status === 'SAKIT') {
+                                  return (
+                                    <td key={d} className="p-1 border-r border-slate-100 text-center">
+                                      <span className="w-5 h-5 rounded-md bg-amber-100 text-amber-800 font-black text-[10px] inline-flex items-center justify-center">
+                                        S
+                                      </span>
+                                    </td>
+                                  );
+                                }
+                                if (record.status === 'ALPA') {
+                                  return (
+                                    <td key={d} className="p-1 border-r border-slate-100 text-center">
+                                      <span className="w-5 h-5 rounded-md bg-rose-100 text-rose-800 font-black text-[10px] inline-flex items-center justify-center">
+                                        A
+                                      </span>
+                                    </td>
+                                  );
+                                }
+                              }
+
+                              return (
+                                <td
+                                  key={d}
+                                  className={`p-1 border-r border-slate-100 text-center ${
+                                    isSunday ? 'bg-slate-100/50 text-slate-400' : 'text-slate-300'
+                                  }`}
+                                >
+                                  {isSunday ? '•' : '-'}
+                                </td>
+                              );
+                            })}
+
+                            <td className="p-2 border-r border-slate-100 text-center font-black text-emerald-700">
+                              {item.hadir}
+                            </td>
+                            <td className="p-2 border-r border-slate-100 text-center font-black text-blue-700">
+                              {item.izin}
+                            </td>
+                            <td className="p-2 border-r border-slate-100 text-center font-black text-amber-700">
+                              {item.sakit}
+                            </td>
+                            <td className="p-2 border-r border-slate-100 text-center font-black text-rose-700">
+                              {item.alpa}
+                            </td>
+                            <td className="p-2 text-center font-extrabold text-slate-900">
+                              {item.persentase}%
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Legend Keterangan */}
+                <div className="flex items-center gap-3 text-[11px] text-slate-600 pt-1 border-t border-slate-100 flex-wrap">
+                  <span className="font-bold text-slate-700">Keterangan:</span>
+                  <span className="flex items-center gap-1">
+                    <span className="w-4 h-4 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black inline-flex items-center justify-center">H</span>
+                    Hadir
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="w-4 h-4 rounded bg-blue-100 text-blue-800 text-[10px] font-black inline-flex items-center justify-center">I</span>
+                    Izin
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="w-4 h-4 rounded bg-amber-100 text-amber-800 text-[10px] font-black inline-flex items-center justify-center">S</span>
+                    Sakit
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="w-4 h-4 rounded bg-rose-100 text-rose-800 text-[10px] font-black inline-flex items-center justify-center">A</span>
+                    Alpa
+                  </span>
+                  <span className="flex items-center gap-1 text-slate-400">
+                    <span>•</span> Libur / Akhir Pekan
+                  </span>
                 </div>
               </div>
+            ) : (
+              <AttendanceTable records={records} />
             )
           ) : (
             <AttendanceTable records={records} />
@@ -1355,6 +1581,18 @@ export default function RekapPage() {
           </div>
         </div>
       )}
+
+      {/* Modal Cetak PDF Laporan Rekap Berkop Resmi */}
+      <PrintRekapOfficialModal
+        isOpen={isPrintOfficialModalOpen}
+        onClose={() => setIsPrintOfficialModalOpen(false)}
+        currentUser={user}
+        periodeLabel={periodeText}
+        kelasLabel={selectedKelas === 'ALL' ? 'Semua Kelas' : `Kelas ${selectedKelas}`}
+        bulan={bulan}
+        listSiswa={allSiswaList}
+        records={records}
+      />
     </div>
   );
 }

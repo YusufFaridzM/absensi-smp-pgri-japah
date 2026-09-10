@@ -9,10 +9,11 @@ import { User, Siswa } from '@/types';
 import Header from '@/components/layout/Header';
 import SiswaTable from '@/components/siswa/SiswaTable';
 import SiswaModal from '@/components/siswa/SiswaModal';
+import ImportSiswaModal from '@/components/siswa/ImportSiswaModal';
 import ModalIzinSakit from '@/components/absensi/ModalIzinSakit';
 import Dialog from '@/components/ui/Dialog';
 import Toast from '@/components/ui/Toast';
-import { Plus, Search, Printer, QrCode, X, FileText } from 'lucide-react';
+import { Plus, Search, Printer, QrCode, X, FileText, FileSpreadsheet } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
 export default function SiswaPage() {
@@ -25,6 +26,7 @@ export default function SiswaPage() {
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [editingSiswa, setEditingSiswa] = useState<Siswa | null>(null);
   const [isIzinModalOpen, setIsIzinModalOpen] = useState(false);
 
@@ -172,6 +174,16 @@ export default function SiswaPage() {
           </button>
 
           <button
+            type="button"
+            onClick={() => setIsImportModalOpen(true)}
+            className="min-h-[44px] px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-2xl flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+            title="Import Siswa via File Excel"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span className="hidden sm:inline">Import Excel</span>
+          </button>
+
+          <button
             onClick={handleOpenAdd}
             className="min-h-[44px] px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-2xl flex items-center gap-1.5 shadow-sm transition"
           >
@@ -179,15 +191,14 @@ export default function SiswaPage() {
             <span className="hidden sm:inline">Tambah</span>
           </button>
 
-          {user.role === 'admin' && (
-            <Link
-              href="/cetak-qr"
-              className="min-h-[44px] px-3.5 bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-xs rounded-2xl flex items-center gap-1.5 shadow-sm transition"
-            >
-              <Printer className="w-4 h-4" />
-              <span className="hidden sm:inline">Cetak Kartu QR</span>
-            </Link>
-          )}
+          <Link
+            href={`/cetak-qr${selectedKelas !== 'ALL' ? `?kelas=${selectedKelas}` : ''}`}
+            className="min-h-[44px] px-3.5 bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-xs rounded-2xl flex items-center gap-1.5 shadow-sm transition"
+            title="Cetak Barcode / Kartu QR Siswa"
+          >
+            <Printer className="w-4 h-4" />
+            <span className="hidden sm:inline">Cetak QR {selectedKelas !== 'ALL' ? `Kls ${selectedKelas}` : ''}</span>
+          </Link>
         </div>
 
         {/* Filter Kelas (Bisa dipilih jika Developer atau Wali melihat kelas lain) */}
@@ -296,6 +307,19 @@ export default function SiswaPage() {
         siswaList={listSiswa}
         onSuccess={(msg) => {
           setToastMsg({ message: msg, type: 'success' });
+          loadSiswa(selectedKelas);
+        }}
+      />
+
+      {/* Modal Import Siswa via Excel */}
+      <ImportSiswaModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onSuccess={(count) => {
+          setToastMsg({
+            message: `Berhasil mengimpor ${count} data siswa baru!`,
+            type: 'success',
+          });
           loadSiswa(selectedKelas);
         }}
       />

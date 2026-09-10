@@ -79,6 +79,40 @@ export const dbRepository = {
     return mapDbStudentToSiswa(data);
   },
 
+  async bulkCreateSiswa(siswaList: Array<Omit<Siswa, 'id' | 'qrCode'>>): Promise<{ success: number; failed: number; errors: string[] }> {
+    const supabase = createClient();
+    let success = 0;
+    let failed = 0;
+    const errors: string[] = [];
+
+    // Lakukan insert per batch atau sequential agar jika ada 1 yang duplicate/error, yang lain tetap masuk
+    for (const s of siswaList) {
+      try {
+        const qrToken = `QR-${s.nisn}`;
+        const { error } = await supabase.from('students').insert({
+          nis: s.nisn,
+          name: s.nama,
+          grade: s.kelas,
+          gender: s.jenisKelamin || 'L',
+          status: s.status || 'AKTIF',
+          qr_token_id: qrToken,
+        });
+
+        if (error) {
+          failed++;
+          errors.push(`${s.nama} (${s.nisn}): ${error.message}`);
+        } else {
+          success++;
+        }
+      } catch (err: any) {
+        failed++;
+        errors.push(`${s.nama} (${s.nisn}): ${err.message || 'Error tidak diketahui'}`);
+      }
+    }
+
+    return { success, failed, errors };
+  },
+
   async updateSiswa(id: string, updateData: Partial<Siswa>): Promise<Siswa | null> {
     const supabase = createClient();
     

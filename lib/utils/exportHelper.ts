@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { AttendanceRecord, TeacherAttendanceRecord } from '@/types';
+import { AttendanceRecord, TeacherAttendanceRecord, Siswa } from '@/types';
 
 export interface StudentAggregation {
   siswaId: string;
@@ -61,12 +61,16 @@ export function downloadCsvWithBom(filename: string, headers: string[], rows: (s
 export function exportRekapSiswaToExcel({
   records,
   aggregations,
+  listSiswa,
+  bulanString,
   periodeLabel,
   kelasLabel,
   isMonthly,
 }: {
   records: AttendanceRecord[];
   aggregations?: StudentAggregation[];
+  listSiswa?: Siswa[];
+  bulanString?: string; // YYYY-MM
   periodeLabel: string;
   kelasLabel: string;
   isMonthly: boolean;
@@ -74,7 +78,7 @@ export function exportRekapSiswaToExcel({
   const wb = XLSX.utils.book_new();
 
   if (isMonthly && aggregations && aggregations.length > 0) {
-    // 1. Sheet Rekapitulasi Bulanan
+    // 1. Sheet Rekapitulasi Bulanan (Format Ringkasan Agregasi)
     const summarySheetData: any[][] = [
       ['SMP PGRI 1 JAPAH'],
       ['LAPORAN REKAPITULASI PRESENSI SISWA'],
@@ -122,7 +126,96 @@ export function exportRekapSiswaToExcel({
       { wch: 16 }, // Total Kehadiran
       { wch: 14 }, // % Kehadiran
     ];
-    XLSX.utils.book_append_sheet(wb, wsSummary, 'Rekap Bulanan Siswa');
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'Rekap Bulanan');
+
+    // 2. Sheet Matrix Presensi 1-31 Hari (Buku Induk Absensi Siswa)
+    if (bulanString) {
+      const [yearStr, monthStr] = bulanString.split('-');
+      const y = parseInt(yearStr, 10);
+      const m = parseInt(monthStr, 10);
+      const daysCount = new Date(y, m, 0).getDate();
+
+      // Mapping status presensi
+      const attMap = new Map<string, string>();
+      records.forEach((r) => {
+        attMap.set(`${r.siswaId}_${r.tanggal}`, r.status);
+      });
+
+      const dayHeaders: string[] = [];
+      for (let d = 1; d <= daysCount; d++) {
+        dayHeaders.push(String(d));
+      }
+
+      const matrixSheetData: any[][] = [
+        ['SMP PGRI 1 JAPAH'],
+        ['BUKU REKAPITULASI PRESENSI SISWA MATRIX (1 - 31)'],
+        [`Periode: ${periodeLabel} | Kelas: ${kelasLabel}`],
+        [],
+        [
+          'No',
+          'NISN',
+          'Nama Siswa',
+          'Kelas',
+          ...dayHeaders,
+          'Total H',
+          'Total I',
+          'Total S',
+          'Total A',
+          '% Kehadiran',
+        ],
+      ];
+
+      const studentsSource = listSiswa && listSiswa.length > 0 
+        ? listSiswa 
+        : aggregations.map(a => ({ id: a.siswaId, nisn: a.nisn, nama: a.nama, kelas: a.kelas }));
+
+      studentsSource.forEach((st, idx) => {
+        let h = 0, i = 0, s = 0, a = 0;
+        const daysValues: string[] = [];
+
+        for (let d = 1; d <= daysCount; d++) {
+          const dayFormatted = d < 10 ? `0${d}` : `${d}`;
+          const dateKey = `${yearStr}-${monthStr}-${dayFormatted}`;
+          const status = attMap.get(`${st.id}_${dateKey}`);
+
+          if (status === 'HADIR') {
+            h++;
+            daysValues.push('H');
+          } else if (status === 'IZIN') {
+            i++;
+            daysValues.push('I');
+          } else if (status === 'SAKIT') {
+            s++;
+            daysValues.push('S');
+          } else if (status === 'ALPA') {
+            a++;
+            daysValues.push('A');
+          } else {
+            const isSunday = new Date(y, m - 1, d).getDay() === 0;
+            daysValues.push(isSunday ? 'M' : '-');
+          }
+        }
+
+        const totalPres = h + i + s + a;
+        const pct = totalPres > 0 ? `${Math.round((h / totalPres) * 100)}%` : '0%';
+
+        matrixSheetData.push([
+          idx + 1,
+          st.nisn,
+          st.nama,
+          st.kelas,
+          ...daysValues,
+          h,
+          i,
+          s,
+          a,
+          pct,
+        ]);
+      });
+
+      const wsMatrix = XLSX.utils.aoa_to_sheet(matrixSheetData);
+      XLSX.utils.book_append_sheet(wb, wsMatrix, 'Matrix Presensi 1-31');
+    }
 
     // 2. Sheet Log Detail Harian
     const detailSheetData: any[][] = [
