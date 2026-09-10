@@ -185,7 +185,7 @@ export default function DashboardPage() {
   const showCetakQr = false;
 
   return (
-    <div className="py-4 px-4 max-w-md md:max-w-xl mx-auto animate-fade-in pb-28">
+    <div className="py-4 px-4 max-w-md md:max-w-xl mx-auto animate-fade-in pb-32">
       {/* 1. HERO ROYAL NAVY CARD (Option B Header) */}
       <div className="bg-[#0f172a] rounded-3xl p-5 text-white shadow-xl shadow-slate-900/20 mb-4 border border-slate-800 relative overflow-hidden">
         {/* Subtle Ambient Glow */}
@@ -465,31 +465,31 @@ export default function DashboardPage() {
         </div>
 
           {/* Toggle Tab Transparansi: Rekan Guru & Staf vs Presensi Siswa */}
-          <div className="flex bg-slate-100 p-1 rounded-2xl mb-3.5">
+          <div className="flex bg-slate-100 p-1 rounded-2xl mb-3.5 gap-1">
             <button
               type="button"
               onClick={() => setTransparencyTab('guru')}
-              className={`flex-1 py-2 px-2.5 rounded-xl font-black text-xs transition flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 py-2 px-2 rounded-xl font-black text-xs transition flex items-center justify-center gap-1.5 cursor-pointer ${
                 transparencyTab === 'guru'
                   ? 'bg-white text-indigo-950 shadow-sm'
                   : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              <UserCheck className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Transparansi Guru & Staf</span>
+              <UserCheck className="w-3.5 h-3.5 text-indigo-600 flex-shrink-0" />
+              <span className="truncate">Guru & Staf</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTransparencyTab('siswa')}
-              className={`flex-1 py-2 px-2.5 rounded-xl font-black text-xs transition flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 py-2 px-2 rounded-xl font-black text-xs transition flex items-center justify-center gap-1.5 cursor-pointer ${
                 transparencyTab === 'siswa'
                   ? 'bg-white text-indigo-950 shadow-sm'
                   : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              <Users className="w-3.5 h-3.5 text-blue-600" />
-              <span>Transparansi Siswa</span>
+              <Users className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+              <span className="truncate">Kehadiran Siswa</span>
             </button>
           </div>
 
@@ -528,17 +528,17 @@ export default function DashboardPage() {
                   {recentTeachers.slice(0, 6).map((teacher) => (
                     <div
                       key={teacher.id || teacher.userId}
-                      className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 border border-slate-100"
+                      className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 border border-slate-100/90 gap-2 hover:bg-slate-100/60 transition"
                     >
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center flex-shrink-0">
                           {teacher.nama.charAt(0)}
                         </div>
-                        <div>
-                          <h4 className="text-xs font-black text-slate-900 leading-tight">
+                        <div className="min-w-0 flex-1">
+                          <h4 className="text-xs font-black text-slate-900 leading-tight truncate" title={teacher.nama}>
                             {teacher.nama}
                           </h4>
-                          <span className="text-[10px] text-slate-500 font-medium">
+                          <span className="text-[10px] text-slate-500 font-medium block truncate mt-0.5">
                             {teacher.role === 'kepala_sekolah'
                               ? 'Kepala Sekolah'
                               : teacher.role === 'wali_kelas'
@@ -549,9 +549,9 @@ export default function DashboardPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-shrink-0 whitespace-nowrap">
                         <span
-                          className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
+                          className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wider whitespace-nowrap ${
                             teacher.status === 'HADIR'
                               ? 'bg-emerald-100 text-emerald-800'
                               : teacher.status === 'IZIN'
@@ -561,7 +561,7 @@ export default function DashboardPage() {
                         >
                           {teacher.status}
                         </span>
-                        <span className="text-[10px] font-mono font-bold text-slate-500">
+                        <span className="text-[10px] font-mono font-bold text-slate-600 bg-white px-1.5 py-0.5 rounded-md border border-slate-200/80 shadow-xs whitespace-nowrap">
                           {teacher.waktu?.slice(0, 5)} WIB
                         </span>
                       </div>
@@ -648,23 +648,23 @@ export default function DashboardPage() {
             {recentRecords.map((record) => (
               <div
                 key={record.id}
-                className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 border border-slate-100 hover:bg-slate-100/60 transition"
+                className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 border border-slate-100 hover:bg-slate-100/60 transition gap-2"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 text-blue-700 font-black text-xs flex items-center justify-center border border-blue-200">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 text-blue-700 font-black text-xs flex items-center justify-center border border-blue-200 flex-shrink-0">
                     {record.nama.charAt(0)}
                   </div>
-                  <div>
-                    <h4 className="text-xs font-extrabold text-slate-900 leading-tight">
+                  <div className="min-w-0 flex-1">
+                    <h4 className="text-xs font-extrabold text-slate-900 leading-tight truncate" title={record.nama}>
                       {record.nama}
                     </h4>
-                    <p className="text-[10px] text-slate-500 font-medium">
-                      Kelas {record.kelas} • Dicatat oleh: {record.recordedBy}
+                    <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
+                      Kelas {record.kelas} • Dicatat: {record.recordedBy}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 flex-shrink-0 whitespace-nowrap">
                   <span
                     className={`w-2 h-2 rounded-full ${
                       record.status === 'HADIR'
@@ -676,7 +676,7 @@ export default function DashboardPage() {
                         : 'bg-rose-500'
                     }`}
                   />
-                  <span className="text-[11px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200">
+                  <span className="text-[11px] font-mono font-bold text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200/80 shadow-xs whitespace-nowrap">
                     {record.waktu.slice(0, 5)} WIB
                   </span>
                 </div>
