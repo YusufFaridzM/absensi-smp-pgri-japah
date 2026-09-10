@@ -410,6 +410,7 @@ export function exportRekapGuruToExcel({
         'No',
         'Tanggal',
         'Jam Masuk',
+        'Jam Pulang',
         'Nama Guru / Staf',
         'NIP / Username',
         'Jabatan / Peran',
@@ -423,6 +424,7 @@ export function exportRekapGuruToExcel({
         idx + 1,
         r.tanggal,
         r.waktu,
+        r.waktuPulang || '-',
         r.nama,
         r.username,
         r.role === 'kepala_sekolah'
@@ -437,14 +439,15 @@ export function exportRekapGuruToExcel({
 
     const wsDetail = XLSX.utils.aoa_to_sheet(detailSheetData);
     wsDetail['!cols'] = [
-      { wch: 6 },
-      { wch: 14 },
-      { wch: 12 },
-      { wch: 34 },
-      { wch: 18 },
-      { wch: 18 },
-      { wch: 12 },
-      { wch: 28 },
+      { wch: 6 },  // No
+      { wch: 14 }, // Tanggal
+      { wch: 12 }, // Jam Masuk
+      { wch: 12 }, // Jam Pulang
+      { wch: 34 }, // Nama Guru
+      { wch: 18 }, // NIP / Username
+      { wch: 18 }, // Jabatan
+      { wch: 12 }, // Status
+      { wch: 28 }, // Keterangan
     ];
     XLSX.utils.book_append_sheet(wb, wsDetail, 'Detail Log Harian');
   } else {
@@ -458,6 +461,7 @@ export function exportRekapGuruToExcel({
         'No',
         'Tanggal',
         'Jam Masuk',
+        'Jam Pulang',
         'Nama Guru / Staf',
         'NIP / Username',
         'Jabatan / Peran',
@@ -472,6 +476,7 @@ export function exportRekapGuruToExcel({
         rowNum++,
         r.tanggal,
         r.waktu,
+        r.waktuPulang || '-',
         r.nama,
         r.username,
         r.role === 'kepala_sekolah'
@@ -491,6 +496,7 @@ export function exportRekapGuruToExcel({
           rowNum++,
           periodeLabel,
           '-',
+          '-',
           g.nama,
           g.username || '-',
           g.role === 'kepala_sekolah'
@@ -506,14 +512,15 @@ export function exportRekapGuruToExcel({
 
     const wsDaily = XLSX.utils.aoa_to_sheet(dailySheetData);
     wsDaily['!cols'] = [
-      { wch: 6 },
-      { wch: 14 },
-      { wch: 12 },
-      { wch: 34 },
-      { wch: 18 },
-      { wch: 18 },
-      { wch: 20 },
-      { wch: 28 },
+      { wch: 6 },  // No
+      { wch: 14 }, // Tanggal
+      { wch: 12 }, // Jam Masuk
+      { wch: 12 }, // Jam Pulang
+      { wch: 34 }, // Nama Guru
+      { wch: 18 }, // NIP / Username
+      { wch: 18 }, // Jabatan
+      { wch: 20 }, // Status
+      { wch: 28 }, // Keterangan
     ];
     XLSX.utils.book_append_sheet(wb, wsDaily, 'Presensi Guru');
   }

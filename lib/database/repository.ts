@@ -332,7 +332,7 @@ export const dbRepository = {
     return { valid: true };
   },
 
-  async getTeacherTodayAttendance(userId: string): Promise<{ recorded: boolean; time?: string; status?: string; keterangan?: string } | null> {
+  async getTeacherTodayAttendance(userId: string): Promise<{ recorded: boolean; time?: string; waktuPulang?: string; status?: string; keterangan?: string } | null> {
     const supabase = createClient();
     const dateStr = getTodayDateString();
 
@@ -345,11 +345,18 @@ export const dbRepository = {
         .single();
 
       if (!error && data) {
+        let waktuPulang = data.out_time;
+        if (!waktuPulang && data.notes) {
+          const match = String(data.notes).match(/\[PULANG:\s*([\d:]+)\]/);
+          if (match) waktuPulang = match[1];
+        }
+
         return {
           recorded: true,
           time: data.time,
+          waktuPulang,
           status: data.status,
-          keterangan: data.notes || undefined,
+          keterangan: data.notes ? String(data.notes).replace(/\[PULANG:\s*[\d:]+\]/g, '').trim() : undefined,
         };
       }
     } catch (e) {
@@ -361,7 +368,14 @@ export const dbRepository = {
       const stored = localStorage.getItem(`teacher_att_${userId}_${dateStr}`);
       if (stored) {
         try {
-          return JSON.parse(stored);
+          const parsed = JSON.parse(stored);
+          return {
+            recorded: true,
+            time: parsed.time,
+            waktuPulang: parsed.waktuPulang,
+            status: parsed.status,
+            keterangan: parsed.keterangan,
+          };
         } catch {
           // ignore
         }
@@ -437,6 +451,74 @@ export const dbRepository = {
     };
   },
 
+  async recordTeacherCheckout(user: User, targetDate?: string): Promise<{ success: boolean; waktuPulang: string; message: string }> {
+    const supabase = createClient();
+    const dateStr = targetDate || getTodayDateString();
+    const timeStr = getCurrentTimeString();
+
+    // 1. Coba update di Supabase teacher_attendance
+    try {
+      const { data: existing } = await supabase
+        .from('teacher_attendance')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('date', dateStr)
+        .maybeSingle();
+
+      const existingNotes = existing?.notes || '';
+      const cleanNotes = existingNotes.replace(/\[PULANG:\s*[\d:]+\]/g, '').trim();
+      const newNotes = cleanNotes ? `${cleanNotes} [PULANG: ${timeStr}]` : `[PULANG: ${timeStr}]`;
+
+      try {
+        await supabase
+          .from('teacher_attendance')
+          .upsert({
+            user_id: user.id,
+            date: dateStr,
+            time: existing?.time || timeStr,
+            out_time: timeStr,
+            status: existing?.status || 'HADIR',
+            notes: newNotes,
+          }, { onConflict: 'user_id, date' });
+      } catch {
+        await supabase
+          .from('teacher_attendance')
+          .upsert({
+            user_id: user.id,
+            date: dateStr,
+            time: existing?.time || timeStr,
+            status: existing?.status || 'HADIR',
+            notes: newNotes,
+          }, { onConflict: 'user_id, date' });
+      }
+    } catch (err) {
+      console.warn('Teacher checkout error in supabase:', err);
+    }
+
+    // 2. Simpan juga di localStorage fallback
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem(`teacher_att_${user.id}_${dateStr}`);
+      let parsed = stored ? JSON.parse(stored) : { recorded: true, time: timeStr, status: 'HADIR' };
+      parsed.waktuPulang = timeStr;
+      localStorage.setItem(`teacher_att_${user.id}_${dateStr}`, JSON.stringify(parsed));
+
+      // Update index list rekap
+      const listKey = `all_teacher_records_${dateStr}`;
+      const existingList: any[] = JSON.parse(localStorage.getItem(listKey) || '[]');
+      const item = existingList.find((x) => x.userId === user.id && x.tanggal === dateStr);
+      if (item) {
+        item.waktuPulang = timeStr;
+        localStorage.setItem(listKey, JSON.stringify(existingList));
+      }
+    }
+
+    return {
+      success: true,
+      waktuPulang: timeStr,
+      message: `Presensi Pulang Berhasil! Tercatat pukul ${timeStr} WIB`,
+    };
+  },
+
   async getAllTeacherAttendance(filter?: {
     tanggal?: string;
     bulan?: string;
@@ -477,18 +559,27 @@ export const dbRepository = {
 
       const { data, error } = await query;
       if (!error && data && data.length > 0) {
-        records = data.map((row: any) => ({
-          id: row.id,
-          userId: row.user_id,
-          nama: row.profiles?.full_name || 'Guru',
-          username: row.profiles?.username || '-',
-          role: row.profiles?.role || 'guru',
-          mapel: '-',
-          tanggal: row.date,
-          waktu: row.time,
-          status: row.status,
-          keterangan: row.notes,
-        }));
+        records = data.map((row: any) => {
+          let waktuPulang = row.out_time;
+          if (!waktuPulang && row.notes) {
+            const match = String(row.notes).match(/\[PULANG:\s*([\d:]+)\]/);
+            if (match) waktuPulang = match[1];
+          }
+
+          return {
+            id: row.id,
+            userId: row.user_id,
+            nama: row.profiles?.full_name || 'Guru',
+            username: row.profiles?.username || '-',
+            role: row.profiles?.role || 'guru',
+            mapel: '-',
+            tanggal: row.date,
+            waktu: row.time,
+            waktuPulang,
+            status: row.status,
+            keterangan: row.notes ? String(row.notes).replace(/\[PULANG:\s*[\d:]+\]/g, '').trim() : undefined,
+          };
+        });
       } else if (error) {
         // Fallback jika foreign key join gagal: ambil data teacher_attendance lalu join profiles terpisah
         let rawQuery = supabase
@@ -514,6 +605,12 @@ export const dbRepository = {
 
           records = rawAtt.map((row: any) => {
             const p = profileMap.get(row.user_id);
+            let waktuPulang = row.out_time;
+            if (!waktuPulang && row.notes) {
+              const match = String(row.notes).match(/\[PULANG:\s*([\d:]+)\]/);
+              if (match) waktuPulang = match[1];
+            }
+
             return {
               id: row.id,
               userId: row.user_id,
@@ -523,8 +620,9 @@ export const dbRepository = {
               mapel: '-',
               tanggal: row.date,
               waktu: row.time,
+              waktuPulang,
               status: row.status,
-              keterangan: row.notes,
+              keterangan: row.notes ? String(row.notes).replace(/\[PULANG:\s*[\d:]+\]/g, '').trim() : undefined,
             };
           });
         }
@@ -684,6 +782,11 @@ export const dbRepository = {
           if (!waktuPulang) waktuPulang = match[1];
           notesClean = String(row.notes).replace(/\[PULANG:\s*[\d:]+\]/g, '').trim();
         }
+      }
+
+      // Otomasi jam pulang siswa: jika pagi hadir, jam pulang disamakan jam 1 siang (13:00:00)
+      if (row.status === 'HADIR' && !waktuPulang) {
+        waktuPulang = '13:00:00';
       }
 
       return {

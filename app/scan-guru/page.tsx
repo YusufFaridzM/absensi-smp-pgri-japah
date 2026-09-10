@@ -31,12 +31,14 @@ export default function ScanGuruPage() {
   const [todayAttendance, setTodayAttendance] = useState<{
     recorded: boolean;
     time?: string;
+    waktuPulang?: string;
     status?: string;
     keterangan?: string;
   } | null>(null);
   const [toastMsg, setToastMsg] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
   const [successTime, setSuccessTime] = useState<string>('');
+  const [scanAction, setScanAction] = useState<'MASUK' | 'PULANG'>('MASUK');
 
   // Mode: 'scan' (Scan QR Admin) atau 'izin' (Form Izin / Sakit)
   const [activeMode, setActiveMode] = useState<'scan' | 'izin'>('scan');
@@ -55,11 +57,16 @@ export default function ScanGuruPage() {
 
       const att = await dbRepository.getTeacherTodayAttendance(session.id);
       setTodayAttendance(att);
+
+      // Jika sudah hadir masuk dan belum absen pulang, otomatis alihkan target scan ke mode Pulang
+      if (att?.recorded && att?.status === 'HADIR' && !att?.waktuPulang) {
+        setScanAction('PULANG');
+      }
     }
     loadSession();
   }, [router]);
 
-  // Handler Scan QR Layar Admin (Status HADIR)
+  // Handler Scan QR Layar Admin (Bisa Masuk atau Pulang)
   const handleScanSuccess = async (qrText: string) => {
     if (!user) return;
     const cleanQr = qrText.trim();
@@ -75,20 +82,44 @@ export default function ScanGuruPage() {
       }
 
       try {
-        const result = await dbRepository.recordTeacherAttendance(user, 'HADIR');
-        const recordedTime = result.time || getCurrentTimeString();
-        setSuccessTime(recordedTime);
-        setIsSuccess(true);
-        setTodayAttendance({
-          recorded: true,
-          time: recordedTime,
-          status: 'HADIR',
-        });
+        if (scanAction === 'PULANG') {
+          // PROSES SCAN PULANG GURU & STAF
+          const res = await dbRepository.recordTeacherCheckout(user);
+          setSuccessTime(res.waktuPulang);
+          setIsSuccess(true);
+          setTodayAttendance((prev) => ({
+            recorded: true,
+            status: prev?.status || 'HADIR',
+            time: prev?.time || getCurrentTimeString(),
+            waktuPulang: res.waktuPulang,
+            keterangan: prev?.keterangan,
+          }));
 
-        setToastMsg({
-          message: `Presensi Berhasil! Kehadiran ${user.nama} telah dicatat.`,
-          type: 'success',
-        });
+          setToastMsg({
+            message: `👋 Presensi Pulang Berhasil! Kepulangan ${user.nama} dicatat pukul ${res.waktuPulang} WIB.`,
+            type: 'success',
+          });
+        } else {
+          // PROSES SCAN MASUK GURU & STAF
+          const result = await dbRepository.recordTeacherAttendance(user, 'HADIR');
+          const recordedTime = result.time || getCurrentTimeString();
+          setSuccessTime(recordedTime);
+          setIsSuccess(true);
+          setTodayAttendance((prev) => ({
+            recorded: true,
+            time: recordedTime,
+            status: 'HADIR',
+            waktuPulang: prev?.waktuPulang,
+          }));
+
+          // Setelah berhasil masuk, persiapkan opsi scan pulang
+          setScanAction('PULANG');
+
+          setToastMsg({
+            message: `🎉 Presensi Masuk Berhasil! Kehadiran ${user.nama} dicatat pukul ${recordedTime} WIB.`,
+            type: 'success',
+          });
+        }
       } catch (err: any) {
         setToastMsg({
           message: err?.message || 'Gagal mencatat presensi guru.',
@@ -218,7 +249,7 @@ export default function ScanGuruPage() {
 
         {todayAttendance?.recorded || isSuccess ? (
           <div
-            className={`border rounded-2xl p-4 flex items-center gap-3 ${
+            className={`border rounded-2xl p-4 flex items-center justify-between gap-3 ${
               todayAttendance?.status === 'HADIR' || isSuccess
                 ? 'bg-emerald-50 border-emerald-200/80'
                 : todayAttendance?.status === 'IZIN'
@@ -226,44 +257,63 @@ export default function ScanGuruPage() {
                 : 'bg-amber-50 border-amber-200/80'
             }`}
           >
-            <div
-              className={`w-11 h-11 rounded-2xl text-white flex items-center justify-center font-bold flex-shrink-0 shadow-md ${
-                todayAttendance?.status === 'HADIR' || isSuccess
-                  ? 'bg-emerald-500 shadow-emerald-500/20'
-                  : todayAttendance?.status === 'IZIN'
-                  ? 'bg-blue-500 shadow-blue-500/20'
-                  : 'bg-amber-500 shadow-amber-500/20'
+            <div className="flex items-center gap-3">
+              <div
+                className={`w-11 h-11 rounded-2xl text-white flex items-center justify-center font-bold flex-shrink-0 shadow-md ${
+                  todayAttendance?.status === 'HADIR' || isSuccess
+                    ? 'bg-emerald-500 shadow-emerald-500/20'
+                    : todayAttendance?.status === 'IZIN'
+                    ? 'bg-blue-500 shadow-blue-500/20'
+                    : 'bg-amber-500 shadow-amber-500/20'
+                }`}
+              >
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h4
+                  className={`text-xs font-black leading-tight ${
+                    todayAttendance?.status === 'HADIR' || isSuccess
+                      ? 'text-emerald-900'
+                      : todayAttendance?.status === 'IZIN'
+                      ? 'text-blue-900'
+                      : 'text-amber-900'
+                  }`}
+                >
+                  {todayAttendance?.status === 'HADIR' || isSuccess
+                    ? todayAttendance?.waktuPulang
+                      ? 'Presensi Hari Ini Lengkap!'
+                      : 'Anda Sudah Masuk Hari Ini'
+                    : `Status: ${todayAttendance?.status || 'TERCATAT'}`}
+                </h4>
+                <div className="text-[11px] font-medium mt-1 text-slate-700 flex flex-wrap gap-x-2.5 gap-y-0.5">
+                  <span>
+                    Masuk: <strong className="text-slate-900 font-bold">{todayAttendance?.time || successTime} WIB</strong>
+                  </span>
+                  <span>•</span>
+                  <span>
+                    Pulang:{' '}
+                    <strong className={todayAttendance?.waktuPulang ? 'text-emerald-700 font-bold' : 'text-amber-600 font-semibold italic'}>
+                      {todayAttendance?.waktuPulang ? `${todayAttendance.waktuPulang} WIB` : 'Belum Scan Pulang'}
+                    </strong>
+                  </span>
+                </div>
+                {todayAttendance?.keterangan && (
+                  <p className="text-[10px] text-slate-600 italic mt-0.5">
+                    &quot;{todayAttendance.keterangan}&quot;
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <span
+              className={`px-2.5 py-1 text-[10px] font-black rounded-lg uppercase tracking-wider flex-shrink-0 ${
+                todayAttendance?.waktuPulang
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-white text-emerald-700 border border-emerald-200'
               }`}
             >
-              <CheckCircle2 className="w-6 h-6" />
-            </div>
-            <div>
-              <h4
-                className={`text-xs font-black leading-tight ${
-                  todayAttendance?.status === 'HADIR' || isSuccess
-                    ? 'text-emerald-900'
-                    : todayAttendance?.status === 'IZIN'
-                    ? 'text-blue-900'
-                    : 'text-amber-900'
-                }`}
-              >
-                {todayAttendance?.status === 'HADIR' || isSuccess
-                  ? 'Anda Sudah Hadir Hari Ini!'
-                  : `Status: ${todayAttendance?.status || 'TERCATAT'}`}
-              </h4>
-              <p
-                className={`text-[11px] font-medium mt-0.5 ${
-                  todayAttendance?.status === 'HADIR' || isSuccess
-                    ? 'text-emerald-700'
-                    : todayAttendance?.status === 'IZIN'
-                    ? 'text-blue-700'
-                    : 'text-amber-700'
-                }`}
-              >
-                Pukul <span className="font-extrabold">{todayAttendance?.time || successTime} WIB</span>
-                {todayAttendance?.keterangan ? ` • "${todayAttendance.keterangan}"` : ''}
-              </p>
-            </div>
+              {todayAttendance?.waktuPulang ? 'SELESAI' : 'HADIR'}
+            </span>
           </div>
         ) : (
           <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-4 flex items-center gap-3">
@@ -289,13 +339,13 @@ export default function ScanGuruPage() {
             <Sparkles className="w-6 h-6 text-emerald-300" />
           </div>
           <h3 className="text-base font-black leading-tight">
-            Presensi Berhasil Dicatat!
+            {scanAction === 'PULANG' ? 'Presensi Pulang Berhasil!' : 'Presensi Masuk Berhasil!'}
           </h3>
           <p className="text-xs text-indigo-100 mt-1">
             Terima kasih, Bapak/Ibu <span className="font-bold">{user.nama}</span> ({roleLabel}).
           </p>
           <div className="mt-3 inline-block bg-white/15 backdrop-blur-sm px-3.5 py-1 rounded-full text-xs font-extrabold">
-            Waktu: {successTime} WIB
+            {scanAction === 'PULANG' ? 'Jam Pulang' : 'Jam Masuk'}: {successTime} WIB
           </div>
         </div>
       )}
@@ -312,7 +362,7 @@ export default function ScanGuruPage() {
           }`}
         >
           <QrCode className="w-4 h-4" />
-          <span>Scan QR Hadir</span>
+          <span>Scan QR Mandiri</span>
         </button>
 
         <button
@@ -329,13 +379,43 @@ export default function ScanGuruPage() {
         </button>
       </div>
 
-      {/* MODE 1: SCAN KAMERA QR */}
+      {/* MODE 1: SCAN KAMERA QR (DENGAN PILIHAN MASUK ATAU PULANG) */}
       {activeMode === 'scan' && (
         <div className="space-y-4 animate-fade-in">
+          {/* Sub-Pilihan Scan Masuk vs Scan Pulang */}
+          <div className="bg-slate-100/90 p-1 rounded-2xl flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => setScanAction('MASUK')}
+              className={`flex-1 py-2 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                scanAction === 'MASUK'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <span>🟢 Scan Masuk</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setScanAction('PULANG')}
+              className={`flex-1 py-2 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                scanAction === 'PULANG'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <span>🟠 Scan Pulang</span>
+            </button>
+          </div>
+
           <QrScannerModal
             onScanSuccess={handleScanSuccess}
-            title="Scan QR Layar Admin"
-            helperText="Arahkan kamera ke QR dinamis yang tampil di layar Admin sekolah"
+            title={scanAction === 'PULANG' ? 'Scan Absen Pulang Guru & Staf' : 'Scan Presensi Masuk Guru & Staf'}
+            helperText={
+              scanAction === 'PULANG'
+                ? '🟠 Mode Pulang Aktif — Arahkan kamera ke QR dinamis di layar Admin untuk checkout'
+                : '🟢 Mode Masuk Aktif — Arahkan kamera ke QR dinamis di layar Admin untuk presensi datang'
+            }
           />
 
           {/* Panduan Pemakaian */}

@@ -241,6 +241,7 @@ export default function RekapGuruPage() {
         'No',
         'Tanggal',
         'Jam Masuk',
+        'Jam Pulang',
         'Nama Guru / Staf',
         'NIP / Username',
         'Jabatan / Peran',
@@ -251,6 +252,7 @@ export default function RekapGuruPage() {
         i + 1,
         r.tanggal,
         r.waktu,
+        r.waktuPulang || '-',
         r.nama,
         r.username,
         r.role,
@@ -263,6 +265,7 @@ export default function RekapGuruPage() {
           rows.push([
             rows.length + 1,
             tanggal,
+            '-',
             '-',
             g.nama,
             g.username || '-',
@@ -641,9 +644,17 @@ export default function RekapGuruPage() {
                           </span>
                           {item.username ? ` • NIP/ID: ${item.username}` : ''} •{' '}
                           <span className="text-slate-600 font-semibold">{item.tanggal}</span> •{' '}
-                          <span className="font-bold text-slate-800">
-                            {item.waktu?.slice(0, 5)} WIB
+                          <span>
+                            Masuk: <strong className="text-slate-800 font-bold">{item.waktu?.slice(0, 5)} WIB</strong>
                           </span>
+                          {item.waktuPulang && (
+                            <>
+                              {' '}•{' '}
+                              <span>
+                                Pulang: <strong className="text-emerald-700 font-bold">{item.waktuPulang.slice(0, 5)} WIB</strong>
+                              </span>
+                            </>
+                          )}
                         </p>
                         {item.keterangan && (
                           <p className="text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md inline-block mt-1 italic">
@@ -719,10 +730,25 @@ export default function RekapGuruPage() {
                                 ? 'Wali Kelas'
                                 : 'Guru Mapel'}
                             </span>
-                            {item.username ? ` • NIP/ID: ${item.username}` : ''} • Pukul{' '}
-                            <span className="font-bold text-slate-800">
-                              {item.waktu?.slice(0, 5)} WIB
+                            {item.username ? ` • NIP/ID: ${item.username}` : ''} •{' '}
+                            <span>
+                              Masuk: <strong className="text-slate-800 font-bold">{item.waktu?.slice(0, 5)} WIB</strong>
                             </span>
+                            {item.waktuPulang ? (
+                              <>
+                                {' '}•{' '}
+                                <span>
+                                  Pulang: <strong className="text-emerald-700 font-bold">{item.waktuPulang.slice(0, 5)} WIB</strong>
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                {' '}•{' '}
+                                <span className="text-amber-600 font-medium italic">
+                                  Belum Pulang
+                                </span>
+                              </>
+                            )}
                           </p>
                           {item.keterangan && (
                             <p className="text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md inline-block mt-1 italic truncate max-w-full">

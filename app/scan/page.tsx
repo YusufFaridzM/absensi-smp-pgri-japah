@@ -17,25 +17,22 @@ import {
   Users,
   Clock,
   History,
-  LogIn,
-  LogOut,
 } from 'lucide-react';
 import { formatTanggalIndo, getTodayDateString } from '@/lib/utils/helper';
 
 export default function ScanPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
-  const [scanMode, setScanMode] = useState<'MASUK' | 'PULANG'>('MASUK');
   const [toastMsg, setToastMsg] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [lastScanned, setLastScanned] = useState<{
     nama: string;
     nisn: string;
     kelas: string;
-    waktu: string;
-    tipe: 'MASUK' | 'PULANG';
+    waktuMasuk: string;
+    waktuPulang: string;
   } | null>(null);
   const [recentScans, setRecentScans] = useState<
-    Array<{ id: string; nama: string; kelas: string; waktu: string; tipe: 'MASUK' | 'PULANG' }>
+    Array<{ id: string; nama: string; kelas: string; waktuMasuk: string; waktuPulang: string }>
   >([]);
 
   useEffect(() => {
@@ -56,15 +53,15 @@ export default function ScanPage() {
           id: r.id,
           nama: r.nama,
           kelas: r.kelas,
-          waktu: r.waktuPulang ? `${r.waktu} (Pulang ${r.waktuPulang})` : r.waktu,
-          tipe: r.waktuPulang ? 'PULANG' : 'MASUK',
+          waktuMasuk: r.waktu,
+          waktuPulang: r.waktuPulang || '13:00',
         }))
       );
     }
     loadSession();
   }, [router]);
 
-  // Handler Scan Otomatis (Tanpa Perlu Klik Konfirmasi Satu-Satu)
+  // Handler Scan Otomatis Siswa (Masuk otomatis + Jam Pulang diotomasi 13:00)
   const handleScanSuccess = async (qrText: string) => {
     if (!user) return;
     try {
@@ -100,71 +97,39 @@ export default function ScanPage() {
         return;
       }
 
-      // 3. PROSES BERDASARKAN MODE: MASUK ATAU PULANG
-      if (scanMode === 'PULANG') {
-        const res = await dbRepository.recordStudentCheckout(siswa.id, user.nama);
+      // 3. Catat Kehadiran Siswa (Pagi Hadir -> Otomasi Pulang 13:00)
+      const record = await dbRepository.recordAttendance(
+        siswa.id,
+        'HADIR',
+        user.nama
+      );
 
-        const scanInfo = {
+      const scanInfo = {
+        nama: siswa.nama,
+        nisn: siswa.nisn,
+        kelas: siswa.kelas,
+        waktuMasuk: record.waktu,
+        waktuPulang: '13:00',
+      };
+
+      setLastScanned(scanInfo);
+
+      // Tambahkan ke riwayat realtime
+      setRecentScans((prev) => [
+        {
+          id: record.id || Date.now().toString(),
           nama: siswa.nama,
-          nisn: siswa.nisn,
           kelas: siswa.kelas,
-          waktu: res.waktuPulang,
-          tipe: 'PULANG' as const,
-        };
+          waktuMasuk: record.waktu,
+          waktuPulang: '13:00',
+        },
+        ...prev.filter((item) => item.nama !== siswa.nama).slice(0, 5),
+      ]);
 
-        setLastScanned(scanInfo);
-
-        // Tambahkan ke riwayat realtime
-        setRecentScans((prev) => [
-          {
-            id: res.record.id || Date.now().toString(),
-            nama: siswa.nama,
-            kelas: siswa.kelas,
-            waktu: `Pulang ${res.waktuPulang}`,
-            tipe: 'PULANG',
-          },
-          ...prev.filter((item) => item.nama !== siswa.nama).slice(0, 5),
-        ]);
-
-        setToastMsg({
-          message: `👋 ${siswa.nama} (Kelas ${siswa.kelas}) - Berhasil absen pulang pukul ${res.waktuPulang} WIB!`,
-          type: 'success',
-        });
-      } else {
-        // Mode Masuk (Standar Pagi)
-        const record = await dbRepository.recordAttendance(
-          siswa.id,
-          'HADIR',
-          user.nama
-        );
-
-        const scanInfo = {
-          nama: siswa.nama,
-          nisn: siswa.nisn,
-          kelas: siswa.kelas,
-          waktu: record.waktu,
-          tipe: 'MASUK' as const,
-        };
-
-        setLastScanned(scanInfo);
-
-        // Tambahkan ke riwayat realtime
-        setRecentScans((prev) => [
-          {
-            id: record.id || Date.now().toString(),
-            nama: siswa.nama,
-            kelas: siswa.kelas,
-            waktu: `Masuk ${record.waktu}`,
-            tipe: 'MASUK',
-          },
-          ...prev.filter((item) => item.nama !== siswa.nama).slice(0, 5),
-        ]);
-
-        setToastMsg({
-          message: `✅ ${siswa.nama} (Kelas ${siswa.kelas}) - Masuk dicatat pukul ${record.waktu} WIB!`,
-          type: 'success',
-        });
-      }
+      setToastMsg({
+        message: `✅ ${siswa.nama} (Kelas ${siswa.kelas}) - Hadir pukul ${record.waktu} WIB (Pulang otomatis 13:00)`,
+        type: 'success',
+      });
     } catch (err: any) {
       setToastMsg({
         message: err?.message || 'Gagal menyimpan presensi siswa.',
@@ -202,7 +167,7 @@ export default function ScanPage() {
               {user.role === 'kepala_sekolah' ? 'Scan Barcode Siswa' : 'Scan Presensi Siswa'}
             </h1>
             <p className="text-xs text-blue-200/80 font-medium mt-0.5">
-              Pencatatan Otomatis Masuk & Pulang
+              Presensi Cepat & Otomasi Pulang 13:00 WIB
             </p>
           </div>
         </div>
@@ -218,71 +183,41 @@ export default function ScanPage() {
         )}
       </div>
 
-      {/* Mode Selector: Scan Masuk vs Scan Pulang */}
-      <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm mb-4 flex gap-1.5">
-        <button
-          type="button"
-          onClick={() => setScanMode('MASUK')}
-          className={`flex-1 py-2.5 rounded-xl font-extrabold text-xs flex items-center justify-center gap-2 transition cursor-pointer ${
-            scanMode === 'MASUK'
-              ? 'bg-emerald-600 text-white shadow-md'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <LogIn className="w-4 h-4" />
-          <span>Scan Masuk (Datang)</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setScanMode('PULANG')}
-          className={`flex-1 py-2.5 rounded-xl font-extrabold text-xs flex items-center justify-center gap-2 transition cursor-pointer ${
-            scanMode === 'PULANG'
-              ? 'bg-amber-600 text-white shadow-md'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <LogOut className="w-4 h-4" />
-          <span>Scan Pulang (Checkout)</span>
-        </button>
+      {/* Info Badge Otomasi Jam Pulang Siswa */}
+      <div className="bg-emerald-50 border border-emerald-200/90 rounded-2xl p-3.5 mb-4 flex items-start gap-2.5">
+        <Sparkles className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+        <div className="text-xs text-emerald-950 leading-relaxed">
+          <p className="font-extrabold text-emerald-900">
+            Sistem Otomasi Jam Pulang Siswa Aktif
+          </p>
+          <p className="text-[11px] text-emerald-800 mt-0.5">
+            Siswa yang hadir pagi otomatis tercatat jam kepulangan <span className="font-extrabold underline">13:00 WIB</span>. Siswa tidak perlu antre scan pulang di gerbang.
+          </p>
+        </div>
       </div>
 
       {/* Banner Notifikasi Siswa Terakhir Berhasil Di-Scan */}
       {lastScanned && (
-        <div
-          className={`mb-4 text-white rounded-3xl p-4 shadow-lg animate-fade-in flex items-center justify-between ${
-            lastScanned.tipe === 'PULANG'
-              ? 'bg-gradient-to-r from-amber-500 to-orange-600 shadow-amber-500/20'
-              : 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/20'
-          }`}
-        >
+        <div className="mb-4 text-white rounded-3xl p-4 shadow-lg animate-fade-in flex items-center justify-between bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/20">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center font-bold flex-shrink-0">
               <CheckCircle2 className="w-6 h-6 text-white" />
             </div>
             <div>
               <span className="text-[10px] font-extrabold uppercase tracking-wider block opacity-90">
-                {lastScanned.tipe === 'PULANG'
-                  ? 'Absen Pulang Berhasil'
-                  : 'Presensi Masuk Berhasil'}
+                Presensi Berhasil Dicatat
               </span>
               <h3 className="text-sm font-black leading-tight text-white">
                 {lastScanned.nama}
               </h3>
-              <p className="text-[11px] text-white/90">
-                Kelas {lastScanned.kelas} • Pukul {lastScanned.waktu} WIB
+              <p className="text-[11px] text-white/90 mt-0.5">
+                Kelas {lastScanned.kelas} • Masuk: {lastScanned.waktuMasuk} WIB • Pulang: {lastScanned.waktuPulang} WIB
               </p>
             </div>
           </div>
 
-          <span
-            className={`px-3 py-1 text-xs font-black rounded-full shadow-sm ${
-              lastScanned.tipe === 'PULANG'
-                ? 'bg-white text-amber-700'
-                : 'bg-white text-emerald-700'
-            }`}
-          >
-            {lastScanned.tipe === 'PULANG' ? 'PULANG' : 'HADIR'}
+          <span className="px-3 py-1 text-xs font-black rounded-full shadow-sm bg-white text-emerald-700">
+            HADIR
           </span>
         </div>
       )}
@@ -291,46 +226,20 @@ export default function ScanPage() {
       <div className="space-y-4">
         <QrScannerModal
           onScanSuccess={handleScanSuccess}
-          title={scanMode === 'PULANG' ? 'Scan Absen Pulang' : 'Scan Kartu Masuk'}
-          helperText={
-            scanMode === 'PULANG'
-              ? '🟠 Mode Pulang Aktif — Arahkan barcode siswa untuk mencatat jam kepulangan'
-              : '⚡ Mode Masuk Aktif — Arahkan kamera ke barcode siswa bergantian'
-          }
+          title="Scan Kartu Siswa"
+          helperText="⚡ Hadapkan kartu QR/Barcode siswa ke kamera secara bergantian"
           continuous={true}
         />
 
         {/* Petunjuk Cepat */}
-        <div
-          className={`border rounded-2xl p-3.5 text-xs flex items-start gap-2.5 ${
-            scanMode === 'PULANG'
-              ? 'bg-amber-50 border-amber-200 text-amber-950'
-              : 'bg-blue-50 border-blue-100 text-blue-950'
-          }`}
-        >
-          <Sparkles
-            className={`w-4 h-4 flex-shrink-0 mt-0.5 ${
-              scanMode === 'PULANG' ? 'text-amber-600' : 'text-blue-600'
-            }`}
-          />
+        <div className="bg-blue-50 border border-blue-100 rounded-2xl p-3.5 text-xs flex items-start gap-2.5 text-blue-950">
+          <Sparkles className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
           <div className="leading-relaxed">
-            <p
-              className={`font-extrabold ${
-                scanMode === 'PULANG' ? 'text-amber-900' : 'text-blue-900'
-              }`}
-            >
-              {scanMode === 'PULANG'
-                ? 'Mode Scan Kepulangan Siswa Aktif:'
-                : 'Mode Presensi Masuk Aktif:'}
+            <p className="font-extrabold text-blue-900">
+              Presensi Cepat & Otomatis:
             </p>
-            <p
-              className={`text-[11px] mt-0.5 ${
-                scanMode === 'PULANG' ? 'text-amber-800' : 'text-blue-800'
-              }`}
-            >
-              {scanMode === 'PULANG'
-                ? 'Siswa scan barcode di gerbang saat jam pulang sekolah. Waktu pulang akan langsung tercatat dan tersimpan ke rekapitulasi.'
-                : 'Siswa menghadapkan barcode ke kamera. Sistem langsung mencatat kehadiran tanpa perlu klik tombol lagi.'}
+            <p className="text-[11px] text-blue-800 mt-0.5">
+              Siswa cukup menghadapkan barcode ke kamera scanner di pagi hari. Sistem langsung mencatat kehadiran dan mengotomasi jam kepulangan siswa pukul 13:00 WIB.
             </p>
           </div>
         </div>
@@ -366,17 +275,14 @@ export default function ScanPage() {
                     <h4 className="text-xs font-bold text-slate-900 leading-tight">
                       {item.nama}
                     </h4>
-                    <p className="text-[10px] text-slate-400">{item.waktu} WIB</p>
+                    <p className="text-[10px] text-slate-500 mt-0.5">
+                      Masuk: <span className="font-semibold text-slate-800">{item.waktuMasuk}</span> • Pulang: <span className="font-semibold text-emerald-700">{item.waktuPulang}</span>
+                    </p>
                   </div>
                 </div>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border ${
-                    item.tipe === 'PULANG'
-                      ? 'bg-amber-50 text-amber-700 border-amber-200/60'
-                      : 'bg-emerald-50 text-emerald-700 border-emerald-200/60'
-                  }`}
-                >
-                  {item.tipe === 'PULANG' ? 'PULANG' : 'HADIR'}
+
+                <span className="px-2.5 py-1 text-[10px] font-black rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                  HADIR
                 </span>
               </div>
             ))}
