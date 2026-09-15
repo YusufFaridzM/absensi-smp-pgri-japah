@@ -71,6 +71,12 @@ export default function RekapPage() {
   const [excuseNote, setExcuseNote] = useState<string>('');
   const [isSavingExcuse, setIsSavingExcuse] = useState<boolean>(false);
 
+  // State Modal Catat Izin / Sakit Siswa (Fitur Cepat Guru / Wali Kelas)
+  const [studentToExcuse, setStudentToExcuse] = useState<Siswa | null>(null);
+  const [studentExcuseStatus, setStudentExcuseStatus] = useState<'IZIN' | 'SAKIT' | 'ALPA'>('IZIN');
+  const [studentExcuseNote, setStudentExcuseNote] = useState<string>('');
+  const [isSavingStudentExcuse, setIsSavingStudentExcuse] = useState<boolean>(false);
+
   // Master Data untuk pemetaan rekap bulanan
   const [allSiswaList, setAllSiswaList] = useState<Siswa[]>([]);
   const [allGuruList, setAllGuruList] = useState<User[]>([]);
@@ -316,9 +322,26 @@ export default function RekapPage() {
     return pending;
   }, [periodeMode, teacherRecords, allGuruList, searchQuery]);
 
+  // Daftar Siswa yang Belum Presensi pada Hari Terpilih (untuk Mode Harian)
+  const unrecordedStudents = useMemo(() => {
+    if (periodeMode !== 'harian') return [];
+    const recordedIds = new Set(records.map((r) => r.siswaId));
+    let pending = allSiswaList.filter((s) => !recordedIds.has(s.id));
+    if (selectedKelas !== 'ALL') {
+      pending = pending.filter((s) => s.kelas === selectedKelas);
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      pending = pending.filter(
+        (s) => s.nama.toLowerCase().includes(q) || s.nisn.toLowerCase().includes(q)
+      );
+    }
+    return pending.sort((a, b) => a.nama.localeCompare(b.nama));
+  }, [periodeMode, records, allSiswaList, selectedKelas, searchQuery]);
+
   // Handler Ekspor Excel Resmi (.xlsx)
   const handleExportExcelSiswa = () => {
-    if (records.length === 0 && studentAggregations.length === 0) {
+    if (records.length === 0 && studentAggregations.length === 0 && unrecordedStudents.length === 0) {
       alert('Tidak ada data presensi siswa untuk diekspor.');
       return;
     }
@@ -331,11 +354,35 @@ export default function RekapPage() {
       records,
       aggregations: studentAggregations,
       listSiswa: allSiswaList,
+      unrecordedStudents: unrecordedStudents,
       bulanString: bulan,
       periodeLabel,
       kelasLabel,
       isMonthly,
     });
+  };
+
+  const handleSaveStudentExcuse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!studentToExcuse || !user) return;
+    setIsSavingStudentExcuse(true);
+    try {
+      await dbRepository.recordAttendance(
+        studentToExcuse.id,
+        studentExcuseStatus,
+        user.nama || 'Wali Kelas / Guru',
+        studentExcuseNote.trim() || undefined,
+        tanggal
+      );
+      setStudentToExcuse(null);
+      setStudentExcuseNote('');
+      await loadData(periodeMode, bulan, tanggal, selectedKelas, selectedStatus, searchQuery);
+    } catch (err) {
+      console.error('Gagal mencatat keterangan siswa:', err);
+      alert('Gagal menyimpan keterangan presensi siswa.');
+    } finally {
+      setIsSavingStudentExcuse(false);
+    }
   };
 
   const handleSaveTeacherExcuse = async (e: React.FormEvent) => {
@@ -440,6 +487,24 @@ export default function RekapPage() {
         r.keterangan || '-',
         r.recordedBy || 'Sistem',
       ]);
+
+      if (unrecordedStudents.length > 0) {
+        unrecordedStudents.forEach((s) => {
+          rows.push([
+            rows.length + 1,
+            tanggal,
+            '-',
+            '-',
+            s.nisn,
+            s.nama,
+            s.kelas,
+            'BELUM ABSEN',
+            'Belum melakukan presensi',
+            '-',
+          ]);
+        });
+      }
+
       downloadCsvWithBom(filename, headers, rows);
     }
   };
@@ -1191,7 +1256,150 @@ export default function RekapPage() {
               <AttendanceTable records={records} />
             )
           ) : (
-            <AttendanceTable records={records} />
+            /* KONTEN MODE HARIAN SISWA */
+            <div className="space-y-4">
+              {/* 1. Siswa yang Sudah Presensi */}
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="bg-slate-50/80 px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                  <span className="text-xs font-black text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                    <Users className="w-4 h-4 text-emerald-600" />
+                    Presensi Masuk Hari Ini ({records.length} Siswa)
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-400">
+                    {formatTanggalIndo(tanggal)}
+                  </span>
+                </div>
+
+                {records.length === 0 ? (
+                  <div className="p-8 text-center">
+                    <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
+                      <Users className="w-6 h-6" />
+                    </div>
+                    <p className="text-xs font-bold text-slate-700 mb-1">
+                      Belum ada siswa yang presensi pada tanggal ini
+                    </p>
+                    <p className="text-[11px] text-slate-400">
+                      Gunakan menu Scan QR Siswa untuk memindai kehadiran siswa.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {records.map((item, index) => (
+                      <div
+                        key={item.id || index}
+                        className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition"
+                      >
+                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                            {index + 1}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h4 className="font-extrabold text-xs text-slate-900 leading-tight truncate sm:whitespace-normal">
+                              {item.nama}
+                            </h4>
+                            <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium mt-0.5 truncate sm:whitespace-normal">
+                              <span className="font-semibold text-slate-700">
+                                Kelas {item.kelas}
+                              </span>
+                              {item.nisn ? ` • NISN: ${item.nisn}` : ''} •{' '}
+                              <span>
+                                Masuk: <strong className="text-slate-800 font-bold">{item.waktu?.slice(0, 5)} WIB</strong>
+                              </span>
+                              {item.waktuPulang ? (
+                                <>
+                                  {' '}•{' '}
+                                  <span>
+                                    Pulang: <strong className="text-emerald-700 font-bold">{item.waktuPulang.slice(0, 5)} WIB</strong>
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  {' '}•{' '}
+                                  <span className="text-amber-600 font-medium italic">
+                                    Belum Pulang
+                                  </span>
+                                </>
+                              )}
+                            </p>
+                            {item.keterangan && (
+                              <p className="text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md inline-block mt-1 italic">
+                                &quot;{item.keterangan}&quot;
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <span
+                          className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                            item.status === 'HADIR'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                              : item.status === 'IZIN'
+                              ? 'bg-blue-50 text-blue-700 border border-blue-200/60'
+                              : item.status === 'SAKIT'
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
+                              : 'bg-rose-50 text-rose-700 border border-rose-200/60'
+                          }`}
+                        >
+                          {item.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Siswa yang Belum Presensi Hari Ini */}
+              {selectedStatus === 'ALL' && unrecordedStudents.length > 0 && (
+                <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="bg-rose-50/50 px-4 py-3 border-b border-rose-100 flex items-center justify-between">
+                    <span className="text-xs font-black text-rose-700 uppercase tracking-wide flex items-center gap-1.5">
+                      <UserX className="w-4 h-4 text-rose-500" />
+                      Belum Presensi Hari Ini ({unrecordedStudents.length} Siswa)
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-400">
+                      Kelas: {selectedKelas === 'ALL' ? 'Semua' : selectedKelas}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-slate-100">
+                    {unrecordedStudents.map((item, index) => (
+                      <div
+                        key={item.id || index}
+                        className="p-3.5 px-4 flex items-center justify-between hover:bg-slate-50/50 transition gap-2"
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                            {index + 1}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h4 className="font-bold text-xs text-slate-800 leading-tight truncate">
+                              {item.nama}
+                            </h4>
+                            <p className="text-[10px] text-slate-400 font-semibold mt-0.5 truncate">
+                              Kelas {item.kelas} • NISN: {item.nisn}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <span className="hidden sm:inline-block px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
+                            Belum Absen
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setStudentToExcuse(item)}
+                            className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-xs font-extrabold flex items-center gap-1 transition cursor-pointer"
+                          >
+                            <FileEdit className="w-3 h-3" />
+                            <span>Catat Izin / Sakit</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
       ) : (
@@ -1603,6 +1811,108 @@ export default function RekapPage() {
                   className="px-5 py-2 rounded-xl text-xs font-black bg-slate-900 text-white hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
                 >
                   {isSavingExcuse ? 'Menyimpan...' : 'Simpan Keterangan'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Cepat Catat Izin / Sakit / Alpa Siswa */}
+      {studentToExcuse && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 relative">
+            <button
+              type="button"
+              onClick={() => setStudentToExcuse(null)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 rounded-full hover:bg-slate-100 transition cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                <FileEdit className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-sm text-slate-900 leading-tight">
+                  Catat Keterangan Siswa
+                </h3>
+                <p className="text-xs text-slate-500 font-medium">
+                  {studentToExcuse.nama} • Kelas {studentToExcuse.kelas} (NISN: {studentToExcuse.nisn})
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveStudentExcuse} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Pilih Status Kehadiran
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStudentExcuseStatus('IZIN')}
+                    className={`py-2 px-3 rounded-xl text-xs font-black border transition cursor-pointer ${
+                      studentExcuseStatus === 'IZIN'
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    IZIN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStudentExcuseStatus('SAKIT')}
+                    className={`py-2 px-3 rounded-xl text-xs font-black border transition cursor-pointer ${
+                      studentExcuseStatus === 'SAKIT'
+                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    SAKIT
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStudentExcuseStatus('ALPA')}
+                    className={`py-2 px-3 rounded-xl text-xs font-black border transition cursor-pointer ${
+                      studentExcuseStatus === 'ALPA'
+                        ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    ALPA
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Keterangan / Alasan (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={studentExcuseNote}
+                  onChange={(e) => setStudentExcuseNote(e.target.value)}
+                  placeholder="Contoh: Surat dokter / Ada keperluan keluarga mendadak..."
+                  className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setStudentToExcuse(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingStudentExcuse}
+                  className="px-5 py-2 rounded-xl text-xs font-black bg-blue-600 text-white hover:bg-blue-700 transition disabled:opacity-50 cursor-pointer shadow-md shadow-blue-500/20"
+                >
+                  {isSavingStudentExcuse ? 'Menyimpan...' : 'Simpan Keterangan'}
                 </button>
               </div>
             </form>

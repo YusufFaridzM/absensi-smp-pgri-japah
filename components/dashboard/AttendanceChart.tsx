@@ -11,9 +11,10 @@ interface AttendanceChartProps {
     k8?: AttendanceSummary;
     k9?: AttendanceSummary;
   };
+  weeklyData?: { day: string; date?: string; hadir: number; isToday: boolean }[];
 }
 
-export default function AttendanceChart({ summary, classSummaries }: AttendanceChartProps) {
+export default function AttendanceChart({ summary, classSummaries, weeklyData: propWeeklyData }: AttendanceChartProps) {
   const percentage = Math.round(summary.persentaseKehadiran || 0);
   const isResetDay = summary.totalHadir === 0 && summary.totalIzin === 0 && summary.totalSakit === 0 && summary.totalAlpa === 0;
 
@@ -28,13 +29,15 @@ export default function AttendanceChart({ summary, classSummaries }: AttendanceC
     { day: 'Sab', dayNum: 6 },
   ];
 
-  // Data tren mingguan aktual: hari ini menampilkan persentase hari ini secara real-time
-  const weeklyData = daysMap.map((d) => {
-    if (d.dayNum === todayDayIdx) {
-      return { day: d.day, hadir: percentage, isToday: true };
-    }
-    return { day: d.day, hadir: 0, isToday: false };
-  });
+  // Gunakan data mingguan dari database jika tersedia, atau fallback ke kalkulasi hari ini
+  const weeklyData = propWeeklyData && propWeeklyData.length > 0
+    ? propWeeklyData
+    : daysMap.map((d) => {
+        if (d.dayNum === todayDayIdx) {
+          return { day: d.day, hadir: percentage, isToday: true };
+        }
+        return { day: d.day, hadir: 0, isToday: false };
+      });
 
   // Data per kelas aktual
   const p7 = classSummaries?.k7 ? Math.round(classSummaries.k7.persentaseKehadiran || 0) : (isResetDay ? 0 : percentage);

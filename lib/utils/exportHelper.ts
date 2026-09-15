@@ -57,11 +57,11 @@ export function downloadCsvWithBom(filename: string, headers: string[], rows: (s
   URL.revokeObjectURL(url);
 }
 
-// Ekspor Rekap Siswa ke Excel (.xlsx)
 export function exportRekapSiswaToExcel({
   records,
   aggregations,
   listSiswa,
+  unrecordedStudents,
   bulanString,
   periodeLabel,
   kelasLabel,
@@ -70,6 +70,7 @@ export function exportRekapSiswaToExcel({
   records: AttendanceRecord[];
   aggregations?: StudentAggregation[];
   listSiswa?: Siswa[];
+  unrecordedStudents?: Siswa[];
   bulanString?: string; // YYYY-MM
   periodeLabel: string;
   kelasLabel: string;
@@ -287,9 +288,10 @@ export function exportRekapSiswaToExcel({
       ],
     ];
 
-    records.forEach((r, idx) => {
+    let rowNum = 1;
+    records.forEach((r) => {
       dailySheetData.push([
-        idx + 1,
+        rowNum++,
         r.tanggal,
         r.waktu,
         r.waktuPulang || '-',
@@ -301,6 +303,24 @@ export function exportRekapSiswaToExcel({
         r.recordedBy || 'Sistem',
       ]);
     });
+
+    // Tambahkan siswa yang belum presensi pada hari tersebut
+    if (unrecordedStudents && unrecordedStudents.length > 0) {
+      unrecordedStudents.forEach((s) => {
+        dailySheetData.push([
+          rowNum++,
+          periodeLabel,
+          '-',
+          '-',
+          s.nisn,
+          s.nama,
+          s.kelas,
+          'BELUM ABSEN',
+          'Belum melakukan presensi',
+          '-',
+        ]);
+      });
+    }
 
     const wsDaily = XLSX.utils.aoa_to_sheet(dailySheetData);
     wsDaily['!cols'] = [

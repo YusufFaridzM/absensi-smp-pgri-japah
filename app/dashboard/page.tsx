@@ -63,25 +63,28 @@ export default function DashboardPage() {
     k8?: AttendanceSummary;
     k9?: AttendanceSummary;
   }>({});
+  const [weeklyData, setWeeklyData] = useState<{ day: string; date: string; hadir: number; isToday: boolean }[]>([]);
 
   const loadAttendanceData = async (date: string, kelas?: string) => {
     try {
       const filterKelas = kelas === 'ALL' ? undefined : kelas;
-      const [dataSummary, sum7, sum8, sum9] = await Promise.all([
+      const [dataSummary, sum7, sum8, sum9, weekStats] = await Promise.all([
         dbRepository.getSummary(date, filterKelas),
         dbRepository.getSummary(date, '7'),
         dbRepository.getSummary(date, '8'),
         dbRepository.getSummary(date, '9'),
+        dbRepository.getWeeklyAttendance(filterKelas),
       ]);
       setSummary(dataSummary);
       setClassSummaries({ k7: sum7, k8: sum8, k9: sum9 });
+      setWeeklyData(weekStats);
 
       const records = await dbRepository.getAttendanceRecords({
         tanggal: date,
         kelas: filterKelas,
       });
-      // Ambil 5 aktivitas terbaru
-      setRecentRecords(records.slice(0, 5));
+      // Simpan aktivitas presensi hari ini
+      setRecentRecords(records);
 
       // Ambil data transparansi presensi guru & staf
       const guruData = await dbRepository.getAllTeacherAttendance({ tanggal: date });
@@ -273,7 +276,11 @@ export default function DashboardPage() {
 
       {/* 2.1 ATTENDANCE ANALYTICS CHART */}
       {summary && (
-        <AttendanceChart summary={summary} />
+        <AttendanceChart
+          summary={summary}
+          classSummaries={classSummaries}
+          weeklyData={weeklyData}
+        />
       )}
 
       {/* 3. STATUS PRESENSI GURU MANDIRI (Bagi Guru, Wali Kelas, & Kepala Sekolah) */}
@@ -603,14 +610,64 @@ export default function DashboardPage() {
                 </div>
               </div>
 
+              {/* Daftar Presensi Siswa Hari Ini */}
+              {recentRecords.length === 0 ? (
+                <div className="text-center py-4 text-xs font-semibold text-slate-400">
+                  Belum ada presensi siswa tercatat hari ini.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {recentRecords.slice(0, 6).map((record) => (
+                    <div
+                      key={record.id}
+                      className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 border border-slate-100/90 gap-2 hover:bg-slate-100/60 transition"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-700 font-black text-xs flex items-center justify-center flex-shrink-0">
+                          {record.nama.charAt(0)}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h4 className="text-xs font-black text-slate-900 leading-tight truncate" title={record.nama}>
+                            {record.nama}
+                          </h4>
+                          <span className="text-[10px] text-slate-500 font-medium block truncate mt-0.5">
+                            Kelas {record.kelas} • NISN: {record.nisn}
+                            {record.keterangan ? ` • "${record.keterangan}"` : ''}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-shrink-0 whitespace-nowrap">
+                        <span
+                          className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wider whitespace-nowrap ${
+                            record.status === 'HADIR'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : record.status === 'IZIN'
+                              ? 'bg-blue-100 text-blue-800'
+                              : record.status === 'SAKIT'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-rose-100 text-rose-800'
+                          }`}
+                        >
+                          {record.status}
+                        </span>
+                        <span className="text-[10px] font-mono font-bold text-slate-600 bg-white px-1.5 py-0.5 rounded-md border border-slate-200/80 shadow-xs whitespace-nowrap">
+                          {record.waktu?.slice(0, 5)} WIB
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {/* Catatan Transparansi Murid */}
               <div className="p-3 bg-blue-50/60 border border-blue-100/80 rounded-2xl text-[11px] text-blue-950 font-medium flex items-center justify-between">
                 <span>
-                  Persentase Kehadiran Siswa Hari Ini:{' '}
-                  <strong className="text-blue-700 font-extrabold">{summary?.persentaseKehadiran || 0}%</strong>
+                  Kehadiran Siswa Hari Ini:{' '}
+                  <strong className="text-blue-700 font-extrabold">{summary?.persentaseKehadiran || 0}% ({summary?.totalHadir || 0}/{summary?.totalSiswa || 0})</strong>
                 </span>
                 <Link href="/rekap" className="font-extrabold text-blue-600 hover:underline">
-                  Rincian Kelas →
+                  Lihat Semua Rekap →
                 </Link>
               </div>
             </div>

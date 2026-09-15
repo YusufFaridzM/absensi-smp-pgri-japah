@@ -851,6 +851,67 @@ export const dbRepository = {
     };
   },
 
+  async getWeeklyAttendance(filterKelas?: string): Promise<{ day: string; date: string; hadir: number; isToday: boolean }[]> {
+    const supabase = createClient();
+    const today = getTodayDateString();
+
+    // Hitung tanggal Senin sampai Sabtu untuk minggu berjalan
+    const now = new Date(today);
+    const dayOfWeek = now.getDay();
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() + diffToMonday);
+
+    const dayNames = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    const weekDates: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const dayStr = String(d.getDate()).padStart(2, '0');
+      weekDates.push(`${y}-${m}-${dayStr}`);
+    }
+
+    const mondayStr = weekDates[0];
+    const saturdayStr = weekDates[5];
+
+    try {
+      let query = supabase
+        .from('attendance')
+        .select('date, status, students!inner(grade)')
+        .gte('date', mondayStr)
+        .lte('date', saturdayStr);
+
+      if (filterKelas && filterKelas !== 'ALL') {
+        query = query.eq('students.grade', filterKelas);
+      }
+
+      const { data: records } = await query;
+      const allStudents = await this.getAllSiswa(filterKelas);
+      const totalSiswa = allStudents.length || 1;
+
+      return weekDates.map((dStr, idx) => {
+        const dayRecords = (records || []).filter((r: any) => r.date === dStr);
+        const totalHadir = dayRecords.filter((r: any) => r.status === 'HADIR').length;
+        const persentase = Math.min(100, Math.round((totalHadir / totalSiswa) * 100));
+        return {
+          day: dayNames[idx],
+          date: dStr,
+          hadir: persentase,
+          isToday: dStr === today,
+        };
+      });
+    } catch {
+      return dayNames.map((day, idx) => ({
+        day,
+        date: weekDates[idx],
+        hadir: 0,
+        isToday: weekDates[idx] === today,
+      }));
+    }
+  },
+
   // --- MANAJEMEN PENGGUNA (GURU, WALI KELAS, KEPALA SEKOLAH - KECUALI ADMIN) ---
   async getAllUsers(filter?: { role?: string; search?: string }): Promise<User[]> {
     const supabase = createClient();
